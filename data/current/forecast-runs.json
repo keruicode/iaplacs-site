@@ -4,7 +4,7 @@
     "name": "IAP-LACS Forecast",
     "domain": "iaplacs.xyz"
   },
-  "published_at": "2026-12-23T13:30:38+08:00",
+  "published_at": "2026-12-23T15:25:45+08:00",
   "services": {
     "airport": {
       "title": "机场气象服务",
@@ -37929,8 +37929,101 @@
       "title": "新疆预报",
       "subtitle": "Xinjiang forecast",
       "note": "新疆页面展示 WORK_xj 的新疆区域和中国西部降水预报，并提供12小时、24小时累计降水及中央气象台24小时降水实况。",
-      "latest_run": "20261222_12",
+      "latest_run": "20261222_18",
       "runs": [
+        {
+          "id": "20261222_18",
+          "label": "2026-12-23 02:00 BJT",
+          "run_time": "2026-12-23T02:00:00+08:00",
+          "published_at": "2026-12-23T15:25:45+08:00",
+          "summary": "新疆区域与中国西部预报图集，共 1 张图",
+          "products": [
+            {
+              "id": "xinjiang_precip_series",
+              "title": "降水预报图集",
+              "category": "新疆预报",
+              "unit": "mm",
+              "color": "#0f68c8",
+              "description": "默认显示新疆区域图，可切换中国西部和固态降水图。",
+              "metrics": [
+                {
+                  "label": "起报时次",
+                  "value": "20261222 18 UTC"
+                },
+                {
+                  "label": "生成时间",
+                  "value": "2026-12-23 15:25 BJT"
+                },
+                {
+                  "label": "图像数量",
+                  "value": "1"
+                }
+              ],
+              "frames": [
+                {
+                  "id": "xinjiang_region",
+                  "lead": 0,
+                  "lead_label": "新疆区域",
+                  "valid_label": "当前显示：新疆区域",
+                  "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_18/Precip_hourly_WRF_Xinjiang_T13_T24_InitUTC_2026-12-22_18_00_combined_overview_3x4_grid.webp",
+                  "bytes": 1102122,
+                  "individual_frames": [],
+                  "preview_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_18/Precip_hourly_WRF_Xinjiang_T13_T24_InitUTC_2026-12-22_18_00_combined_overview_3x4_grid.preview.webp",
+                  "preview_bytes": 310836,
+                  "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_18/Precip_hourly_WRF_Xinjiang_T13_T24_InitUTC_2026-12-22_18_00_combined_overview_3x4_grid.png",
+                  "full_bytes": 989355,
+                  "valid_time": "2026-12-25T02:00:00+08:00"
+                }
+              ]
+            },
+            {
+              "id": "cma_observed_precip_24h",
+              "title": "中央气象台24小时降水实况",
+              "category": "中央气象台实况",
+              "unit": "mm",
+              "color": "#0f68c8",
+              "description": "中央气象台24小时累计降水实况（08/20 BJT）。",
+              "metrics": [
+                {
+                  "label": "数据来源",
+                  "value": "中央气象台"
+                },
+                {
+                  "label": "图像数量",
+                  "value": "3"
+                }
+              ],
+              "frames": [
+                {
+                  "id": "cma_24h_2026102608",
+                  "lead": 2026102608,
+                  "lead_label": "10-25 08-10-26 08",
+                  "valid_label": "2026-10-26 08:00 BJT",
+                  "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/cma_24h_observation/cma_24h_obs_2026102608_BJT.jpg",
+                  "bytes": 107278
+                },
+                {
+                  "id": "cma_24h_2026102708",
+                  "lead": 2026102708,
+                  "lead_label": "10-26 08-10-27 08",
+                  "valid_label": "2026-10-27 08:00 BJT",
+                  "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/cma_24h_observation/cma_24h_obs_2026102708_BJT.jpg",
+                  "bytes": 107755
+                },
+                {
+                  "id": "cma_24h_2026102808",
+                  "lead": 2026102808,
+                  "lead_label": "10-27 08-10-28 08",
+                  "valid_label": "2026-10-28 08:00 BJT",
+                  "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/cma_24h_observation/cma_24h_obs_2026102808_BJT.jpg",
+                  "bytes": 106041
+                }
+              ]
+            }
+          ],
+          "publication_fingerprint": "6503f08d7f07ef9af7182c22798845b59d46465f6a18655bc18ad143141ddfd7",
+          "publication_time": "2026-12-23T07:33:50.419143+00:00"
+        },
         {
           "id": "20261222_12",
           "label": "2026-12-22 20:00 BJT",
@@ -39572,50 +39665,6 @@
               ]
             },
             {
-              "id": "cma_observed_precip_24h",
-              "title": "中央气象台24小时降水实况",
-              "category": "中央气象台实况",
-              "unit": "mm",
-              "color": "#0f68c8",
-              "description": "中央气象台24小时累计降水实况（08/20 BJT）。",
-              "metrics": [
-                {
-                  "label": "数据来源",
-                  "value": "中央气象台"
-                },
-                {
-                  "label": "图像数量",
-                  "value": "3"
-                }
-              ],
-              "frames": [
-                {
-                  "id": "cma_24h_2026102608",
-                  "lead": 2026102608,
-                  "lead_label": "10-25 08-10-26 08",
-                  "valid_label": "2026-10-26 08:00 BJT",
-                  "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/cma_24h_observation/cma_24h_obs_2026102608_BJT.jpg",
-                  "bytes": 107278
-                },
-                {
-                  "id": "cma_24h_2026102708",
-                  "lead": 2026102708,
-                  "lead_label": "10-26 08-10-27 08",
-                  "valid_label": "2026-10-27 08:00 BJT",
-                  "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/cma_24h_observation/cma_24h_obs_2026102708_BJT.jpg",
-                  "bytes": 107755
-                },
-                {
-                  "id": "cma_24h_2026102808",
-                  "lead": 2026102808,
-                  "lead_label": "10-27 08-10-28 08",
-                  "valid_label": "2026-10-28 08:00 BJT",
-                  "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/cma_24h_observation/cma_24h_obs_2026102808_BJT.jpg",
-                  "bytes": 106041
-                }
-              ]
-            },
-            {
               "id": "xinjiang_airport_aviation_temperature",
               "title": "2米气温",
               "category": "新疆预报",
@@ -40662,6 +40711,296 @@
               ]
             },
             {
+              "id": "xinjiang_radar",
+              "title": "雷达回波",
+              "category": "新疆预报",
+              "unit": "组合反射率（dBZ）",
+              "color": "#168f7a",
+              "description": "组合雷达反射率",
+              "metrics": [
+                {
+                  "label": "起报时次",
+                  "value": "20261222 06 UTC"
+                },
+                {
+                  "label": "生成时间",
+                  "value": "2026-12-23 15:10 BJT"
+                },
+                {
+                  "label": "图像数量",
+                  "value": "2"
+                }
+              ],
+              "frames": [
+                {
+                  "id": "xinjiang_radar_region",
+                  "lead": 0,
+                  "lead_label": "新疆区域",
+                  "valid_time": "2026-12-23T03:00:00+08:00",
+                  "time_kind": "instant",
+                  "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/xinjiang_radar_montage.webp",
+                  "individual_frames": [
+                    {
+                      "id": "xinjiang_radar_202612230300",
+                      "valid_time": "2026-12-23T03:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 03:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230300_BJT.webp",
+                      "bytes": 600468,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230300_BJT.png",
+                      "full_bytes": 544331
+                    },
+                    {
+                      "id": "xinjiang_radar_202612230400",
+                      "valid_time": "2026-12-23T04:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 04:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230400_BJT.webp",
+                      "bytes": 620708,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230400_BJT.png",
+                      "full_bytes": 547957
+                    },
+                    {
+                      "id": "xinjiang_radar_202612230500",
+                      "valid_time": "2026-12-23T05:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 05:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230500_BJT.webp",
+                      "bytes": 640204,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230500_BJT.png",
+                      "full_bytes": 554627
+                    },
+                    {
+                      "id": "xinjiang_radar_202612230600",
+                      "valid_time": "2026-12-23T06:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 06:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230600_BJT.webp",
+                      "bytes": 661992,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230600_BJT.png",
+                      "full_bytes": 558426
+                    },
+                    {
+                      "id": "xinjiang_radar_202612230700",
+                      "valid_time": "2026-12-23T07:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 07:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230700_BJT.webp",
+                      "bytes": 675208,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230700_BJT.png",
+                      "full_bytes": 563217
+                    },
+                    {
+                      "id": "xinjiang_radar_202612230800",
+                      "valid_time": "2026-12-23T08:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 08:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230800_BJT.webp",
+                      "bytes": 707116,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230800_BJT.png",
+                      "full_bytes": 576810
+                    },
+                    {
+                      "id": "xinjiang_radar_202612230900",
+                      "valid_time": "2026-12-23T09:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 09:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230900_BJT.webp",
+                      "bytes": 707224,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230900_BJT.png",
+                      "full_bytes": 575019
+                    },
+                    {
+                      "id": "xinjiang_radar_202612231000",
+                      "valid_time": "2026-12-23T10:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 10:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612231000_BJT.webp",
+                      "bytes": 711450,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612231000_BJT.png",
+                      "full_bytes": 577793
+                    },
+                    {
+                      "id": "xinjiang_radar_202612231100",
+                      "valid_time": "2026-12-23T11:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 11:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612231100_BJT.webp",
+                      "bytes": 695406,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612231100_BJT.png",
+                      "full_bytes": 577439
+                    },
+                    {
+                      "id": "xinjiang_radar_202612231200",
+                      "valid_time": "2026-12-23T12:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 12:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612231200_BJT.webp",
+                      "bytes": 709846,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612231200_BJT.png",
+                      "full_bytes": 575869
+                    },
+                    {
+                      "id": "xinjiang_radar_202612231300",
+                      "valid_time": "2026-12-23T13:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 13:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612231300_BJT.webp",
+                      "bytes": 698844,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612231300_BJT.png",
+                      "full_bytes": 576052
+                    },
+                    {
+                      "id": "xinjiang_radar_202612231400",
+                      "valid_time": "2026-12-23T14:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 14:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612231400_BJT.webp",
+                      "bytes": 691252,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612231400_BJT.png",
+                      "full_bytes": 575168
+                    }
+                  ],
+                  "bytes": 2763968,
+                  "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/xinjiang_radar_montage.png",
+                  "full_bytes": 2718076
+                },
+                {
+                  "id": "xinjiang_radar_wide",
+                  "lead": 1,
+                  "lead_label": "中国西北部",
+                  "valid_time": "2026-12-23T03:00:00+08:00",
+                  "time_kind": "instant",
+                  "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/xinjiang_radar_montage.webp",
+                  "individual_frames": [
+                    {
+                      "id": "xinjiang_radar_202612230300",
+                      "valid_time": "2026-12-23T03:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 03:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230300_BJT.webp",
+                      "bytes": 349232,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230300_BJT.png",
+                      "full_bytes": 550730
+                    },
+                    {
+                      "id": "xinjiang_radar_202612230400",
+                      "valid_time": "2026-12-23T04:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 04:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230400_BJT.webp",
+                      "bytes": 348660,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230400_BJT.png",
+                      "full_bytes": 552833
+                    },
+                    {
+                      "id": "xinjiang_radar_202612230500",
+                      "valid_time": "2026-12-23T05:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 05:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230500_BJT.webp",
+                      "bytes": 359960,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230500_BJT.png",
+                      "full_bytes": 556499
+                    },
+                    {
+                      "id": "xinjiang_radar_202612230600",
+                      "valid_time": "2026-12-23T06:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 06:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230600_BJT.webp",
+                      "bytes": 360292,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230600_BJT.png",
+                      "full_bytes": 553957
+                    },
+                    {
+                      "id": "xinjiang_radar_202612230700",
+                      "valid_time": "2026-12-23T07:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 07:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230700_BJT.webp",
+                      "bytes": 369008,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230700_BJT.png",
+                      "full_bytes": 553336
+                    },
+                    {
+                      "id": "xinjiang_radar_202612230800",
+                      "valid_time": "2026-12-23T08:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 08:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230800_BJT.webp",
+                      "bytes": 372128,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230800_BJT.png",
+                      "full_bytes": 555297
+                    },
+                    {
+                      "id": "xinjiang_radar_202612230900",
+                      "valid_time": "2026-12-23T09:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 09:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230900_BJT.webp",
+                      "bytes": 370944,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230900_BJT.png",
+                      "full_bytes": 554451
+                    },
+                    {
+                      "id": "xinjiang_radar_202612231000",
+                      "valid_time": "2026-12-23T10:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 10:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612231000_BJT.webp",
+                      "bytes": 371748,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612231000_BJT.png",
+                      "full_bytes": 553908
+                    },
+                    {
+                      "id": "xinjiang_radar_202612231100",
+                      "valid_time": "2026-12-23T11:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 11:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612231100_BJT.webp",
+                      "bytes": 371470,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612231100_BJT.png",
+                      "full_bytes": 557108
+                    },
+                    {
+                      "id": "xinjiang_radar_202612231200",
+                      "valid_time": "2026-12-23T12:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 12:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612231200_BJT.webp",
+                      "bytes": 371514,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612231200_BJT.png",
+                      "full_bytes": 557489
+                    },
+                    {
+                      "id": "xinjiang_radar_202612231300",
+                      "valid_time": "2026-12-23T13:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 13:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612231300_BJT.webp",
+                      "bytes": 370190,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612231300_BJT.png",
+                      "full_bytes": 558564
+                    },
+                    {
+                      "id": "xinjiang_radar_202612231400",
+                      "valid_time": "2026-12-23T14:00:00+08:00",
+                      "time_kind": "instant",
+                      "lead_label": "12-23 14:00 BJT",
+                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612231400_BJT.webp",
+                      "bytes": 364840,
+                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612231400_BJT.png",
+                      "full_bytes": 557480
+                    }
+                  ],
+                  "bytes": 1389746,
+                  "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/xinjiang_radar_montage.png",
+                  "full_bytes": 1918277
+                }
+              ]
+            },
+            {
               "id": "xinjiang_visibility",
               "title": "能见度",
               "category": "新疆预报",
@@ -41594,296 +41933,6 @@
                   "bytes": 356960,
                   "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/aviation/airport_wind_timeseries.png",
                   "full_bytes": 818122
-                }
-              ]
-            },
-            {
-              "id": "xinjiang_radar",
-              "title": "雷达回波",
-              "category": "新疆预报",
-              "unit": "组合反射率（dBZ）",
-              "color": "#168f7a",
-              "description": "组合雷达反射率",
-              "metrics": [
-                {
-                  "label": "起报时次",
-                  "value": "20261222 06 UTC"
-                },
-                {
-                  "label": "生成时间",
-                  "value": "2026-12-23 15:10 BJT"
-                },
-                {
-                  "label": "图像数量",
-                  "value": "2"
-                }
-              ],
-              "frames": [
-                {
-                  "id": "xinjiang_radar_region",
-                  "lead": 0,
-                  "lead_label": "新疆区域",
-                  "valid_time": "2026-12-23T03:00:00+08:00",
-                  "time_kind": "instant",
-                  "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/xinjiang_radar_montage.webp",
-                  "individual_frames": [
-                    {
-                      "id": "xinjiang_radar_202612230300",
-                      "valid_time": "2026-12-23T03:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 03:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230300_BJT.webp",
-                      "bytes": 600468,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230300_BJT.png",
-                      "full_bytes": 544331
-                    },
-                    {
-                      "id": "xinjiang_radar_202612230400",
-                      "valid_time": "2026-12-23T04:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 04:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230400_BJT.webp",
-                      "bytes": 620708,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230400_BJT.png",
-                      "full_bytes": 547957
-                    },
-                    {
-                      "id": "xinjiang_radar_202612230500",
-                      "valid_time": "2026-12-23T05:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 05:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230500_BJT.webp",
-                      "bytes": 640204,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230500_BJT.png",
-                      "full_bytes": 554627
-                    },
-                    {
-                      "id": "xinjiang_radar_202612230600",
-                      "valid_time": "2026-12-23T06:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 06:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230600_BJT.webp",
-                      "bytes": 661992,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230600_BJT.png",
-                      "full_bytes": 558426
-                    },
-                    {
-                      "id": "xinjiang_radar_202612230700",
-                      "valid_time": "2026-12-23T07:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 07:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230700_BJT.webp",
-                      "bytes": 675208,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230700_BJT.png",
-                      "full_bytes": 563217
-                    },
-                    {
-                      "id": "xinjiang_radar_202612230800",
-                      "valid_time": "2026-12-23T08:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 08:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230800_BJT.webp",
-                      "bytes": 707116,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230800_BJT.png",
-                      "full_bytes": 576810
-                    },
-                    {
-                      "id": "xinjiang_radar_202612230900",
-                      "valid_time": "2026-12-23T09:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 09:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230900_BJT.webp",
-                      "bytes": 707224,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612230900_BJT.png",
-                      "full_bytes": 575019
-                    },
-                    {
-                      "id": "xinjiang_radar_202612231000",
-                      "valid_time": "2026-12-23T10:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 10:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612231000_BJT.webp",
-                      "bytes": 711450,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612231000_BJT.png",
-                      "full_bytes": 577793
-                    },
-                    {
-                      "id": "xinjiang_radar_202612231100",
-                      "valid_time": "2026-12-23T11:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 11:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612231100_BJT.webp",
-                      "bytes": 695406,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612231100_BJT.png",
-                      "full_bytes": 577439
-                    },
-                    {
-                      "id": "xinjiang_radar_202612231200",
-                      "valid_time": "2026-12-23T12:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 12:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612231200_BJT.webp",
-                      "bytes": 709846,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612231200_BJT.png",
-                      "full_bytes": 575869
-                    },
-                    {
-                      "id": "xinjiang_radar_202612231300",
-                      "valid_time": "2026-12-23T13:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 13:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612231300_BJT.webp",
-                      "bytes": 698844,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612231300_BJT.png",
-                      "full_bytes": 576052
-                    },
-                    {
-                      "id": "xinjiang_radar_202612231400",
-                      "valid_time": "2026-12-23T14:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 14:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612231400_BJT.webp",
-                      "bytes": 691252,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/radar_202612231400_BJT.png",
-                      "full_bytes": 575168
-                    }
-                  ],
-                  "bytes": 2763968,
-                  "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/regional/xinjiang_radar_montage.png",
-                  "full_bytes": 2718076
-                },
-                {
-                  "id": "xinjiang_radar_wide",
-                  "lead": 1,
-                  "lead_label": "中国西北部",
-                  "valid_time": "2026-12-23T03:00:00+08:00",
-                  "time_kind": "instant",
-                  "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/xinjiang_radar_montage.webp",
-                  "individual_frames": [
-                    {
-                      "id": "xinjiang_radar_202612230300",
-                      "valid_time": "2026-12-23T03:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 03:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230300_BJT.webp",
-                      "bytes": 349232,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230300_BJT.png",
-                      "full_bytes": 550730
-                    },
-                    {
-                      "id": "xinjiang_radar_202612230400",
-                      "valid_time": "2026-12-23T04:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 04:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230400_BJT.webp",
-                      "bytes": 348660,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230400_BJT.png",
-                      "full_bytes": 552833
-                    },
-                    {
-                      "id": "xinjiang_radar_202612230500",
-                      "valid_time": "2026-12-23T05:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 05:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230500_BJT.webp",
-                      "bytes": 359960,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230500_BJT.png",
-                      "full_bytes": 556499
-                    },
-                    {
-                      "id": "xinjiang_radar_202612230600",
-                      "valid_time": "2026-12-23T06:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 06:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230600_BJT.webp",
-                      "bytes": 360292,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230600_BJT.png",
-                      "full_bytes": 553957
-                    },
-                    {
-                      "id": "xinjiang_radar_202612230700",
-                      "valid_time": "2026-12-23T07:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 07:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230700_BJT.webp",
-                      "bytes": 369008,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230700_BJT.png",
-                      "full_bytes": 553336
-                    },
-                    {
-                      "id": "xinjiang_radar_202612230800",
-                      "valid_time": "2026-12-23T08:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 08:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230800_BJT.webp",
-                      "bytes": 372128,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230800_BJT.png",
-                      "full_bytes": 555297
-                    },
-                    {
-                      "id": "xinjiang_radar_202612230900",
-                      "valid_time": "2026-12-23T09:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 09:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230900_BJT.webp",
-                      "bytes": 370944,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612230900_BJT.png",
-                      "full_bytes": 554451
-                    },
-                    {
-                      "id": "xinjiang_radar_202612231000",
-                      "valid_time": "2026-12-23T10:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 10:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612231000_BJT.webp",
-                      "bytes": 371748,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612231000_BJT.png",
-                      "full_bytes": 553908
-                    },
-                    {
-                      "id": "xinjiang_radar_202612231100",
-                      "valid_time": "2026-12-23T11:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 11:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612231100_BJT.webp",
-                      "bytes": 371470,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612231100_BJT.png",
-                      "full_bytes": 557108
-                    },
-                    {
-                      "id": "xinjiang_radar_202612231200",
-                      "valid_time": "2026-12-23T12:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 12:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612231200_BJT.webp",
-                      "bytes": 371514,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612231200_BJT.png",
-                      "full_bytes": 557489
-                    },
-                    {
-                      "id": "xinjiang_radar_202612231300",
-                      "valid_time": "2026-12-23T13:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 13:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612231300_BJT.webp",
-                      "bytes": 370190,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612231300_BJT.png",
-                      "full_bytes": 558564
-                    },
-                    {
-                      "id": "xinjiang_radar_202612231400",
-                      "valid_time": "2026-12-23T14:00:00+08:00",
-                      "time_kind": "instant",
-                      "lead_label": "12-23 14:00 BJT",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612231400_BJT.webp",
-                      "bytes": 364840,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/radar_202612231400_BJT.png",
-                      "full_bytes": 557480
-                    }
-                  ],
-                  "bytes": 1389746,
-                  "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261222_06/radar/wide/xinjiang_radar_montage.png",
-                  "full_bytes": 1918277
                 }
               ]
             }
@@ -46466,980 +46515,6 @@
           ],
           "publication_fingerprint": "30ff7b937320cf9830015646f04a2b89be6725fb3714774f46a0ed6dfb5e9e13",
           "publication_time": "2026-12-22T12:14:19.027798+00:00"
-        },
-        {
-          "id": "20261217_18",
-          "label": "2026-12-18 02:00 BJT",
-          "run_time": "2026-12-18T02:00:00+08:00",
-          "published_at": "2026-12-18T15:06:33+08:00",
-          "summary": "新疆区域与中国西部预报图集，共 3 张图",
-          "products": [
-            {
-              "id": "xinjiang_precip_series",
-              "title": "降水预报图集",
-              "category": "新疆预报",
-              "unit": "mm",
-              "color": "#0f68c8",
-              "description": "默认显示新疆区域图，可切换中国西部和固态降水图。",
-              "metrics": [
-                {
-                  "label": "起报时次",
-                  "value": "20261217 18 UTC"
-                },
-                {
-                  "label": "生成时间",
-                  "value": "2026-12-18 15:06 BJT"
-                },
-                {
-                  "label": "图像数量",
-                  "value": "3"
-                }
-              ],
-              "frames": [
-                {
-                  "id": "xinjiang_region",
-                  "lead": 0,
-                  "lead_label": "新疆区域",
-                  "valid_label": "当前显示：新疆区域",
-                  "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/Precip_hourly_WRF_Xinjiang_T13_T20_InitUTC_2026-12-17_18_00_combined_overview_6x2_grid.webp",
-                  "bytes": 383224,
-                  "individual_frames": [
-                    {
-                      "id": "xinjiang_region_hour_2026121814",
-                      "lead_label": "12-18 14:00-15:00",
-                      "valid_label": "2026-12-18 14:00-15:00 BJT",
-                      "valid_time": "2026-12-18T07:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_xinjiang_region_rain_hour_2026121814-2026121815_BJT.webp",
-                      "bytes": 73532,
-                      "lead": 1
-                    },
-                    {
-                      "id": "xinjiang_region_hour_2026121815",
-                      "lead_label": "12-18 15:00-16:00",
-                      "valid_label": "2026-12-18 15:00-16:00 BJT",
-                      "valid_time": "2026-12-18T08:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_xinjiang_region_rain_hour_2026121815-2026121816_BJT.webp",
-                      "bytes": 73962,
-                      "lead": 2
-                    },
-                    {
-                      "id": "xinjiang_region_hour_2026121816",
-                      "lead_label": "12-18 16:00-17:00",
-                      "valid_label": "2026-12-18 16:00-17:00 BJT",
-                      "valid_time": "2026-12-18T09:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_xinjiang_region_rain_hour_2026121816-2026121817_BJT.webp",
-                      "bytes": 73808,
-                      "lead": 3
-                    },
-                    {
-                      "id": "xinjiang_region_hour_2026121817",
-                      "lead_label": "12-18 17:00-18:00",
-                      "valid_label": "2026-12-18 17:00-18:00 BJT",
-                      "valid_time": "2026-12-18T10:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_xinjiang_region_rain_hour_2026121817-2026121818_BJT.webp",
-                      "bytes": 74558,
-                      "lead": 4
-                    },
-                    {
-                      "id": "xinjiang_region_hour_2026121818",
-                      "lead_label": "12-18 18:00-19:00",
-                      "valid_label": "2026-12-18 18:00-19:00 BJT",
-                      "valid_time": "2026-12-18T11:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_xinjiang_region_rain_hour_2026121818-2026121819_BJT.webp",
-                      "bytes": 73270,
-                      "lead": 5
-                    },
-                    {
-                      "id": "xinjiang_region_hour_2026121819",
-                      "lead_label": "12-18 19:00-20:00",
-                      "valid_label": "2026-12-18 19:00-20:00 BJT",
-                      "valid_time": "2026-12-18T12:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_xinjiang_region_rain_hour_2026121819-2026121820_BJT.webp",
-                      "bytes": 72970,
-                      "lead": 6
-                    },
-                    {
-                      "id": "xinjiang_region_hour_2026121820",
-                      "lead_label": "12-18 20:00-21:00",
-                      "valid_label": "2026-12-18 20:00-21:00 BJT",
-                      "valid_time": "2026-12-18T13:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_xinjiang_region_rain_hour_2026121820-2026121821_BJT.webp",
-                      "bytes": 72604,
-                      "lead": 7
-                    },
-                    {
-                      "id": "xinjiang_region_hour_2026121821",
-                      "lead_label": "12-18 21:00-22:00",
-                      "valid_label": "2026-12-18 21:00-22:00 BJT",
-                      "valid_time": "2026-12-18T14:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_xinjiang_region_rain_hour_2026121821-2026121822_BJT.webp",
-                      "bytes": 72432,
-                      "lead": 8
-                    }
-                  ],
-                  "preview_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/Precip_hourly_WRF_Xinjiang_T13_T20_InitUTC_2026-12-17_18_00_combined_overview_6x2_grid.preview.webp",
-                  "preview_bytes": 85450,
-                  "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/Precip_hourly_WRF_Xinjiang_T13_T20_InitUTC_2026-12-17_18_00_combined_overview_6x2_grid.png",
-                  "full_bytes": 595761
-                },
-                {
-                  "id": "workxj_national",
-                  "lead": 1,
-                  "lead_label": "中国西部",
-                  "valid_label": "当前显示：中国西部",
-                  "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/Precip_hourly_WRF_AllRain_T13_T20_InitUTC_2026-12-17_18_00_combined_overview_6x2_grid.webp",
-                  "bytes": 397132,
-                  "individual_frames": [
-                    {
-                      "id": "workxj_national_hour_2026121814",
-                      "lead_label": "12-18 14:00-15:00",
-                      "valid_label": "2026-12-18 14:00-15:00 BJT",
-                      "valid_time": "2026-12-18T07:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_workxj_national_rain_hour_2026121814-2026121815_BJT.webp",
-                      "bytes": 76224,
-                      "lead": 1
-                    },
-                    {
-                      "id": "workxj_national_hour_2026121815",
-                      "lead_label": "12-18 15:00-16:00",
-                      "valid_label": "2026-12-18 15:00-16:00 BJT",
-                      "valid_time": "2026-12-18T08:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_workxj_national_rain_hour_2026121815-2026121816_BJT.webp",
-                      "bytes": 76306,
-                      "lead": 2
-                    },
-                    {
-                      "id": "workxj_national_hour_2026121816",
-                      "lead_label": "12-18 16:00-17:00",
-                      "valid_label": "2026-12-18 16:00-17:00 BJT",
-                      "valid_time": "2026-12-18T09:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_workxj_national_rain_hour_2026121816-2026121817_BJT.webp",
-                      "bytes": 76604,
-                      "lead": 3
-                    },
-                    {
-                      "id": "workxj_national_hour_2026121817",
-                      "lead_label": "12-18 17:00-18:00",
-                      "valid_label": "2026-12-18 17:00-18:00 BJT",
-                      "valid_time": "2026-12-18T10:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_workxj_national_rain_hour_2026121817-2026121818_BJT.webp",
-                      "bytes": 77014,
-                      "lead": 4
-                    },
-                    {
-                      "id": "workxj_national_hour_2026121818",
-                      "lead_label": "12-18 18:00-19:00",
-                      "valid_label": "2026-12-18 18:00-19:00 BJT",
-                      "valid_time": "2026-12-18T11:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_workxj_national_rain_hour_2026121818-2026121819_BJT.webp",
-                      "bytes": 77412,
-                      "lead": 5
-                    },
-                    {
-                      "id": "workxj_national_hour_2026121819",
-                      "lead_label": "12-18 19:00-20:00",
-                      "valid_label": "2026-12-18 19:00-20:00 BJT",
-                      "valid_time": "2026-12-18T12:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_workxj_national_rain_hour_2026121819-2026121820_BJT.webp",
-                      "bytes": 76972,
-                      "lead": 6
-                    },
-                    {
-                      "id": "workxj_national_hour_2026121820",
-                      "lead_label": "12-18 20:00-21:00",
-                      "valid_label": "2026-12-18 20:00-21:00 BJT",
-                      "valid_time": "2026-12-18T13:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_workxj_national_rain_hour_2026121820-2026121821_BJT.webp",
-                      "bytes": 76248,
-                      "lead": 7
-                    },
-                    {
-                      "id": "workxj_national_hour_2026121821",
-                      "lead_label": "12-18 21:00-22:00",
-                      "valid_label": "2026-12-18 21:00-22:00 BJT",
-                      "valid_time": "2026-12-18T14:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_workxj_national_rain_hour_2026121821-2026121822_BJT.webp",
-                      "bytes": 75956,
-                      "lead": 8
-                    }
-                  ],
-                  "preview_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/Precip_hourly_WRF_AllRain_T13_T20_InitUTC_2026-12-17_18_00_combined_overview_6x2_grid.preview.webp",
-                  "preview_bytes": 92296,
-                  "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/Precip_hourly_WRF_AllRain_T13_T20_InitUTC_2026-12-17_18_00_combined_overview_6x2_grid.png",
-                  "full_bytes": 908085
-                },
-                {
-                  "id": "xinjiang_hail_warning",
-                  "lead": 2,
-                  "lead_label": "固态降水",
-                  "valid_label": "当前显示：固态降水",
-                  "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/Precip_hourly_WRF_XinjiangFrozen_T13_T20_InitUTC_2026-12-17_18_00_combined_overview_6x2_grid.webp",
-                  "bytes": 389646,
-                  "individual_frames": [
-                    {
-                      "id": "xinjiang_hail_warning_hour_2026121814",
-                      "lead_label": "12-18 14:00-15:00",
-                      "valid_label": "2026-12-18 14:00-15:00 BJT",
-                      "valid_time": "2026-12-18T07:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_xinjiang_hail_warning_rain_hour_2026121814-2026121815_BJT.webp",
-                      "bytes": 73200,
-                      "lead": 1
-                    },
-                    {
-                      "id": "xinjiang_hail_warning_hour_2026121815",
-                      "lead_label": "12-18 15:00-16:00",
-                      "valid_label": "2026-12-18 15:00-16:00 BJT",
-                      "valid_time": "2026-12-18T08:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_xinjiang_hail_warning_rain_hour_2026121815-2026121816_BJT.webp",
-                      "bytes": 73568,
-                      "lead": 2
-                    },
-                    {
-                      "id": "xinjiang_hail_warning_hour_2026121816",
-                      "lead_label": "12-18 16:00-17:00",
-                      "valid_label": "2026-12-18 16:00-17:00 BJT",
-                      "valid_time": "2026-12-18T09:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_xinjiang_hail_warning_rain_hour_2026121816-2026121817_BJT.webp",
-                      "bytes": 73650,
-                      "lead": 3
-                    },
-                    {
-                      "id": "xinjiang_hail_warning_hour_2026121817",
-                      "lead_label": "12-18 17:00-18:00",
-                      "valid_label": "2026-12-18 17:00-18:00 BJT",
-                      "valid_time": "2026-12-18T10:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_xinjiang_hail_warning_rain_hour_2026121817-2026121818_BJT.webp",
-                      "bytes": 73918,
-                      "lead": 4
-                    },
-                    {
-                      "id": "xinjiang_hail_warning_hour_2026121818",
-                      "lead_label": "12-18 18:00-19:00",
-                      "valid_label": "2026-12-18 18:00-19:00 BJT",
-                      "valid_time": "2026-12-18T11:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_xinjiang_hail_warning_rain_hour_2026121818-2026121819_BJT.webp",
-                      "bytes": 75952,
-                      "lead": 5
-                    },
-                    {
-                      "id": "xinjiang_hail_warning_hour_2026121819",
-                      "lead_label": "12-18 19:00-20:00",
-                      "valid_label": "2026-12-18 19:00-20:00 BJT",
-                      "valid_time": "2026-12-18T12:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_xinjiang_hail_warning_rain_hour_2026121819-2026121820_BJT.webp",
-                      "bytes": 75332,
-                      "lead": 6
-                    },
-                    {
-                      "id": "xinjiang_hail_warning_hour_2026121820",
-                      "lead_label": "12-18 20:00-21:00",
-                      "valid_label": "2026-12-18 20:00-21:00 BJT",
-                      "valid_time": "2026-12-18T13:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_xinjiang_hail_warning_rain_hour_2026121820-2026121821_BJT.webp",
-                      "bytes": 76596,
-                      "lead": 7
-                    },
-                    {
-                      "id": "xinjiang_hail_warning_hour_2026121821",
-                      "lead_label": "12-18 21:00-22:00",
-                      "valid_label": "2026-12-18 21:00-22:00 BJT",
-                      "valid_time": "2026-12-18T14:00:00Z",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/20261217_18_xinjiang_hail_warning_rain_hour_2026121821-2026121822_BJT.webp",
-                      "bytes": 77628,
-                      "lead": 8
-                    }
-                  ],
-                  "preview_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/Precip_hourly_WRF_XinjiangFrozen_T13_T20_InitUTC_2026-12-17_18_00_combined_overview_6x2_grid.preview.webp",
-                  "preview_bytes": 92082,
-                  "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/Precip_hourly_WRF_XinjiangFrozen_T13_T20_InitUTC_2026-12-17_18_00_combined_overview_6x2_grid.png",
-                  "full_bytes": 904385,
-                  "valid_time": "2026-12-20T02:00:00+08:00"
-                }
-              ]
-            },
-            {
-              "id": "xinjiang_visibility",
-              "title": "能见度",
-              "category": "新疆预报",
-              "unit": "最低模式层诊断能见度（km）",
-              "color": "#0f68c8",
-              "description": "",
-              "metrics": [
-                {
-                  "label": "起报时次",
-                  "value": "20261217 18 UTC"
-                },
-                {
-                  "label": "生成时间",
-                  "value": "2026-12-19 01:06 BJT"
-                },
-                {
-                  "label": "图像数量",
-                  "value": "2"
-                }
-              ],
-              "frames": [
-                {
-                  "id": "visibility_xinjiang",
-                  "lead": 0,
-                  "lead_label": "新疆区域",
-                  "valid_time": "2026-12-18T15:00:00+08:00",
-                  "time_kind": "instant",
-                  "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/regional/visibility_xinjiang_montage.webp",
-                  "individual_frames": [
-                    {
-                      "id": "visibility_xinjiang_2026121815",
-                      "lead_label": "12-18 15:00 BJT",
-                      "valid_time": "2026-12-18T15:00:00+08:00",
-                      "time_kind": "instant",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/regional/xinjiang_2026121815_BJT.webp",
-                      "bytes": 246054,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/regional/xinjiang_2026121815_BJT.png",
-                      "full_bytes": 409300
-                    },
-                    {
-                      "id": "visibility_xinjiang_2026121816",
-                      "lead_label": "12-18 16:00 BJT",
-                      "valid_time": "2026-12-18T16:00:00+08:00",
-                      "time_kind": "instant",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/regional/xinjiang_2026121816_BJT.webp",
-                      "bytes": 251690,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/regional/xinjiang_2026121816_BJT.png",
-                      "full_bytes": 412438
-                    },
-                    {
-                      "id": "visibility_xinjiang_2026121817",
-                      "lead_label": "12-18 17:00 BJT",
-                      "valid_time": "2026-12-18T17:00:00+08:00",
-                      "time_kind": "instant",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/regional/xinjiang_2026121817_BJT.webp",
-                      "bytes": 258340,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/regional/xinjiang_2026121817_BJT.png",
-                      "full_bytes": 413901
-                    },
-                    {
-                      "id": "visibility_xinjiang_2026121818",
-                      "lead_label": "12-18 18:00 BJT",
-                      "valid_time": "2026-12-18T18:00:00+08:00",
-                      "time_kind": "instant",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/regional/xinjiang_2026121818_BJT.webp",
-                      "bytes": 257844,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/regional/xinjiang_2026121818_BJT.png",
-                      "full_bytes": 412785
-                    },
-                    {
-                      "id": "visibility_xinjiang_2026121819",
-                      "lead_label": "12-18 19:00 BJT",
-                      "valid_time": "2026-12-18T19:00:00+08:00",
-                      "time_kind": "instant",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/regional/xinjiang_2026121819_BJT.webp",
-                      "bytes": 255642,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/regional/xinjiang_2026121819_BJT.png",
-                      "full_bytes": 414028
-                    },
-                    {
-                      "id": "visibility_xinjiang_2026121820",
-                      "lead_label": "12-18 20:00 BJT",
-                      "valid_time": "2026-12-18T20:00:00+08:00",
-                      "time_kind": "instant",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/regional/xinjiang_2026121820_BJT.webp",
-                      "bytes": 252728,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/regional/xinjiang_2026121820_BJT.png",
-                      "full_bytes": 410220
-                    },
-                    {
-                      "id": "visibility_xinjiang_2026121821",
-                      "lead_label": "12-18 21:00 BJT",
-                      "valid_time": "2026-12-18T21:00:00+08:00",
-                      "time_kind": "instant",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/regional/xinjiang_2026121821_BJT.webp",
-                      "bytes": 248302,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/regional/xinjiang_2026121821_BJT.png",
-                      "full_bytes": 408949
-                    },
-                    {
-                      "id": "visibility_xinjiang_2026121822",
-                      "lead_label": "12-18 22:00 BJT",
-                      "valid_time": "2026-12-18T22:00:00+08:00",
-                      "time_kind": "instant",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/regional/xinjiang_2026121822_BJT.webp",
-                      "bytes": 247478,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/regional/xinjiang_2026121822_BJT.png",
-                      "full_bytes": 408536
-                    }
-                  ],
-                  "source_variable": "DIAGNOSTIC_CLOUD_VIS",
-                  "bytes": 631902,
-                  "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/regional/visibility_xinjiang_montage.png",
-                  "full_bytes": 1290818
-                },
-                {
-                  "id": "visibility_xinjiang_wide",
-                  "lead": 1,
-                  "lead_label": "中国西北部",
-                  "valid_time": "2026-12-18T15:00:00+08:00",
-                  "time_kind": "instant",
-                  "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/wide/visibility_xinjiang_wide_montage.webp",
-                  "individual_frames": [
-                    {
-                      "id": "visibility_xinjiang_wide_2026121815",
-                      "lead_label": "12-18 15:00 BJT",
-                      "valid_time": "2026-12-18T15:00:00+08:00",
-                      "time_kind": "instant",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/wide/xinjiang_wide_2026121815_BJT.webp",
-                      "bytes": 231868,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/wide/xinjiang_wide_2026121815_BJT.png",
-                      "full_bytes": 438066
-                    },
-                    {
-                      "id": "visibility_xinjiang_wide_2026121816",
-                      "lead_label": "12-18 16:00 BJT",
-                      "valid_time": "2026-12-18T16:00:00+08:00",
-                      "time_kind": "instant",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/wide/xinjiang_wide_2026121816_BJT.webp",
-                      "bytes": 233418,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/wide/xinjiang_wide_2026121816_BJT.png",
-                      "full_bytes": 439146
-                    },
-                    {
-                      "id": "visibility_xinjiang_wide_2026121817",
-                      "lead_label": "12-18 17:00 BJT",
-                      "valid_time": "2026-12-18T17:00:00+08:00",
-                      "time_kind": "instant",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/wide/xinjiang_wide_2026121817_BJT.webp",
-                      "bytes": 238074,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/wide/xinjiang_wide_2026121817_BJT.png",
-                      "full_bytes": 439531
-                    },
-                    {
-                      "id": "visibility_xinjiang_wide_2026121818",
-                      "lead_label": "12-18 18:00 BJT",
-                      "valid_time": "2026-12-18T18:00:00+08:00",
-                      "time_kind": "instant",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/wide/xinjiang_wide_2026121818_BJT.webp",
-                      "bytes": 241680,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/wide/xinjiang_wide_2026121818_BJT.png",
-                      "full_bytes": 439809
-                    },
-                    {
-                      "id": "visibility_xinjiang_wide_2026121819",
-                      "lead_label": "12-18 19:00 BJT",
-                      "valid_time": "2026-12-18T19:00:00+08:00",
-                      "time_kind": "instant",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/wide/xinjiang_wide_2026121819_BJT.webp",
-                      "bytes": 241554,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/wide/xinjiang_wide_2026121819_BJT.png",
-                      "full_bytes": 442253
-                    },
-                    {
-                      "id": "visibility_xinjiang_wide_2026121820",
-                      "lead_label": "12-18 20:00 BJT",
-                      "valid_time": "2026-12-18T20:00:00+08:00",
-                      "time_kind": "instant",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/wide/xinjiang_wide_2026121820_BJT.webp",
-                      "bytes": 240538,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/wide/xinjiang_wide_2026121820_BJT.png",
-                      "full_bytes": 439129
-                    },
-                    {
-                      "id": "visibility_xinjiang_wide_2026121821",
-                      "lead_label": "12-18 21:00 BJT",
-                      "valid_time": "2026-12-18T21:00:00+08:00",
-                      "time_kind": "instant",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/wide/xinjiang_wide_2026121821_BJT.webp",
-                      "bytes": 232236,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/wide/xinjiang_wide_2026121821_BJT.png",
-                      "full_bytes": 436216
-                    },
-                    {
-                      "id": "visibility_xinjiang_wide_2026121822",
-                      "lead_label": "12-18 22:00 BJT",
-                      "valid_time": "2026-12-18T22:00:00+08:00",
-                      "time_kind": "instant",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/wide/xinjiang_wide_2026121822_BJT.webp",
-                      "bytes": 228852,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/wide/xinjiang_wide_2026121822_BJT.png",
-                      "full_bytes": 434294
-                    }
-                  ],
-                  "source_variable": "DIAGNOSTIC_CLOUD_VIS",
-                  "bytes": 570726,
-                  "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/visibility/wide/visibility_xinjiang_wide_montage.png",
-                  "full_bytes": 1218423
-                }
-              ]
-            },
-            {
-              "id": "xinjiang_airport_aviation_temperature",
-              "title": "2米气温",
-              "category": "新疆预报",
-              "unit": "2米气温（℃）",
-              "color": "#166ab6",
-              "description": "",
-              "metrics": [
-                {
-                  "label": "起报时次",
-                  "value": "20261217 18 UTC"
-                },
-                {
-                  "label": "生成时间",
-                  "value": "2026-12-18 15:06 BJT"
-                },
-                {
-                  "label": "图像数量",
-                  "value": "2"
-                }
-              ],
-              "frames": [
-                {
-                  "id": "aviation_temperature_overview",
-                  "lead": 0,
-                  "lead_label": "2米气温",
-                  "valid_label": "T13-T20",
-                  "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/temperature_T13_T20_4x2.webp",
-                  "individual_frames": [
-                    {
-                      "id": "aviation_temperature_20261218_15",
-                      "lead": 13,
-                      "lead_label": "12-18 15:00-16:00 BJT",
-                      "valid_label": "12-18 15:00-16:00 BJT",
-                      "valid_time": "2026-12-18T15:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_temperature/temperature_20261218_15.webp",
-                      "bytes": 635814,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_temperature/temperature_20261218_15.png",
-                      "full_bytes": 751626
-                    },
-                    {
-                      "id": "aviation_temperature_20261218_16",
-                      "lead": 14,
-                      "lead_label": "12-18 16:00-17:00 BJT",
-                      "valid_label": "12-18 16:00-17:00 BJT",
-                      "valid_time": "2026-12-18T16:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_temperature/temperature_20261218_16.webp",
-                      "bytes": 640694,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_temperature/temperature_20261218_16.png",
-                      "full_bytes": 752180
-                    },
-                    {
-                      "id": "aviation_temperature_20261218_17",
-                      "lead": 15,
-                      "lead_label": "12-18 17:00-18:00 BJT",
-                      "valid_label": "12-18 17:00-18:00 BJT",
-                      "valid_time": "2026-12-18T17:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_temperature/temperature_20261218_17.webp",
-                      "bytes": 638958,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_temperature/temperature_20261218_17.png",
-                      "full_bytes": 748438
-                    },
-                    {
-                      "id": "aviation_temperature_20261218_18",
-                      "lead": 16,
-                      "lead_label": "12-18 18:00-19:00 BJT",
-                      "valid_label": "12-18 18:00-19:00 BJT",
-                      "valid_time": "2026-12-18T18:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_temperature/temperature_20261218_18.webp",
-                      "bytes": 635412,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_temperature/temperature_20261218_18.png",
-                      "full_bytes": 749203
-                    },
-                    {
-                      "id": "aviation_temperature_20261218_19",
-                      "lead": 17,
-                      "lead_label": "12-18 19:00-20:00 BJT",
-                      "valid_label": "12-18 19:00-20:00 BJT",
-                      "valid_time": "2026-12-18T19:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_temperature/temperature_20261218_19.webp",
-                      "bytes": 635664,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_temperature/temperature_20261218_19.png",
-                      "full_bytes": 749691
-                    },
-                    {
-                      "id": "aviation_temperature_20261218_20",
-                      "lead": 18,
-                      "lead_label": "12-18 20:00-21:00 BJT",
-                      "valid_label": "12-18 20:00-21:00 BJT",
-                      "valid_time": "2026-12-18T20:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_temperature/temperature_20261218_20.webp",
-                      "bytes": 632362,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_temperature/temperature_20261218_20.png",
-                      "full_bytes": 746758
-                    },
-                    {
-                      "id": "aviation_temperature_20261218_21",
-                      "lead": 19,
-                      "lead_label": "12-18 21:00-22:00 BJT",
-                      "valid_label": "12-18 21:00-22:00 BJT",
-                      "valid_time": "2026-12-18T21:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_temperature/temperature_20261218_21.webp",
-                      "bytes": 634522,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_temperature/temperature_20261218_21.png",
-                      "full_bytes": 746642
-                    },
-                    {
-                      "id": "aviation_temperature_20261218_22",
-                      "lead": 20,
-                      "lead_label": "12-18 22:00-23:00 BJT",
-                      "valid_label": "12-18 22:00-23:00 BJT",
-                      "valid_time": "2026-12-18T22:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_temperature/temperature_20261218_22.webp",
-                      "bytes": 631830,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_temperature/temperature_20261218_22.png",
-                      "full_bytes": 749392
-                    }
-                  ],
-                  "bytes": 1351018,
-                  "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/temperature_T13_T20_4x2.png",
-                  "full_bytes": 1652160
-                },
-                {
-                  "id": "aviation_temperature_series",
-                  "lead": 1,
-                  "lead_label": "时间序列",
-                  "valid_label": "T13-T20",
-                  "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/airport_temperature_timeseries.webp",
-                  "bytes": 122482,
-                  "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/airport_temperature_timeseries.png",
-                  "full_bytes": 286816
-                }
-              ]
-            },
-            {
-              "id": "xinjiang_airport_aviation_wind",
-              "title": "10米风场",
-              "category": "新疆预报",
-              "unit": "10米风场与风切诊断",
-              "color": "#168f7a",
-              "description": "",
-              "metrics": [
-                {
-                  "label": "起报时次",
-                  "value": "20261217 18 UTC"
-                },
-                {
-                  "label": "生成时间",
-                  "value": "2026-12-18 15:06 BJT"
-                },
-                {
-                  "label": "图像数量",
-                  "value": "4"
-                }
-              ],
-              "frames": [
-                {
-                  "id": "aviation_wind_overview",
-                  "lead": 0,
-                  "lead_label": "10米风场",
-                  "valid_label": "T13-T20",
-                  "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/wind_T13_T20_4x2.webp",
-                  "individual_frames": [
-                    {
-                      "id": "aviation_wind_20261218_15",
-                      "lead": 13,
-                      "lead_label": "12-18 15:00-16:00 BJT",
-                      "valid_label": "12-18 15:00-16:00 BJT",
-                      "valid_time": "2026-12-18T15:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_wind/wind_20261218_15.webp",
-                      "bytes": 1584938,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_wind/wind_20261218_15.png",
-                      "full_bytes": 1655689
-                    },
-                    {
-                      "id": "aviation_wind_20261218_16",
-                      "lead": 14,
-                      "lead_label": "12-18 16:00-17:00 BJT",
-                      "valid_label": "12-18 16:00-17:00 BJT",
-                      "valid_time": "2026-12-18T16:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_wind/wind_20261218_16.webp",
-                      "bytes": 1614542,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_wind/wind_20261218_16.png",
-                      "full_bytes": 1699221
-                    },
-                    {
-                      "id": "aviation_wind_20261218_17",
-                      "lead": 15,
-                      "lead_label": "12-18 17:00-18:00 BJT",
-                      "valid_label": "12-18 17:00-18:00 BJT",
-                      "valid_time": "2026-12-18T17:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_wind/wind_20261218_17.webp",
-                      "bytes": 1626712,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_wind/wind_20261218_17.png",
-                      "full_bytes": 1697770
-                    },
-                    {
-                      "id": "aviation_wind_20261218_18",
-                      "lead": 16,
-                      "lead_label": "12-18 18:00-19:00 BJT",
-                      "valid_label": "12-18 18:00-19:00 BJT",
-                      "valid_time": "2026-12-18T18:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_wind/wind_20261218_18.webp",
-                      "bytes": 1631850,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_wind/wind_20261218_18.png",
-                      "full_bytes": 1703969
-                    },
-                    {
-                      "id": "aviation_wind_20261218_19",
-                      "lead": 17,
-                      "lead_label": "12-18 19:00-20:00 BJT",
-                      "valid_label": "12-18 19:00-20:00 BJT",
-                      "valid_time": "2026-12-18T19:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_wind/wind_20261218_19.webp",
-                      "bytes": 1660998,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_wind/wind_20261218_19.png",
-                      "full_bytes": 1710958
-                    },
-                    {
-                      "id": "aviation_wind_20261218_20",
-                      "lead": 18,
-                      "lead_label": "12-18 20:00-21:00 BJT",
-                      "valid_label": "12-18 20:00-21:00 BJT",
-                      "valid_time": "2026-12-18T20:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_wind/wind_20261218_20.webp",
-                      "bytes": 1702536,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_wind/wind_20261218_20.png",
-                      "full_bytes": 1749631
-                    },
-                    {
-                      "id": "aviation_wind_20261218_21",
-                      "lead": 19,
-                      "lead_label": "12-18 21:00-22:00 BJT",
-                      "valid_label": "12-18 21:00-22:00 BJT",
-                      "valid_time": "2026-12-18T21:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_wind/wind_20261218_21.webp",
-                      "bytes": 1702280,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_wind/wind_20261218_21.png",
-                      "full_bytes": 1743661
-                    },
-                    {
-                      "id": "aviation_wind_20261218_22",
-                      "lead": 20,
-                      "lead_label": "12-18 22:00-23:00 BJT",
-                      "valid_label": "12-18 22:00-23:00 BJT",
-                      "valid_time": "2026-12-18T22:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_wind/wind_20261218_22.webp",
-                      "bytes": 1708400,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_wind/wind_20261218_22.png",
-                      "full_bytes": 1761007
-                    }
-                  ],
-                  "bytes": 2521064,
-                  "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/wind_T13_T20_4x2.png",
-                  "full_bytes": 3438455
-                },
-                {
-                  "id": "aviation_vertical_shear_overview",
-                  "lead": 0,
-                  "lead_label": "10-500米垂直风切",
-                  "valid_label": "T13-T20",
-                  "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/vertical_shear_T13_T20_4x2.webp",
-                  "individual_frames": [
-                    {
-                      "id": "aviation_vertical_shear_20261218_15",
-                      "lead": 13,
-                      "lead_label": "12-18 15:00-16:00 BJT",
-                      "valid_label": "12-18 15:00-16:00 BJT",
-                      "valid_time": "2026-12-18T15:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_vertical_shear/vertical_shear_20261218_15.webp",
-                      "bytes": 1246762,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_vertical_shear/vertical_shear_20261218_15.png",
-                      "full_bytes": 945708
-                    },
-                    {
-                      "id": "aviation_vertical_shear_20261218_16",
-                      "lead": 14,
-                      "lead_label": "12-18 16:00-17:00 BJT",
-                      "valid_label": "12-18 16:00-17:00 BJT",
-                      "valid_time": "2026-12-18T16:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_vertical_shear/vertical_shear_20261218_16.webp",
-                      "bytes": 1248412,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_vertical_shear/vertical_shear_20261218_16.png",
-                      "full_bytes": 946840
-                    },
-                    {
-                      "id": "aviation_vertical_shear_20261218_17",
-                      "lead": 15,
-                      "lead_label": "12-18 17:00-18:00 BJT",
-                      "valid_label": "12-18 17:00-18:00 BJT",
-                      "valid_time": "2026-12-18T17:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_vertical_shear/vertical_shear_20261218_17.webp",
-                      "bytes": 1278934,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_vertical_shear/vertical_shear_20261218_17.png",
-                      "full_bytes": 954763
-                    },
-                    {
-                      "id": "aviation_vertical_shear_20261218_18",
-                      "lead": 16,
-                      "lead_label": "12-18 18:00-19:00 BJT",
-                      "valid_label": "12-18 18:00-19:00 BJT",
-                      "valid_time": "2026-12-18T18:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_vertical_shear/vertical_shear_20261218_18.webp",
-                      "bytes": 1327930,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_vertical_shear/vertical_shear_20261218_18.png",
-                      "full_bytes": 976359
-                    },
-                    {
-                      "id": "aviation_vertical_shear_20261218_19",
-                      "lead": 17,
-                      "lead_label": "12-18 19:00-20:00 BJT",
-                      "valid_label": "12-18 19:00-20:00 BJT",
-                      "valid_time": "2026-12-18T19:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_vertical_shear/vertical_shear_20261218_19.webp",
-                      "bytes": 1382076,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_vertical_shear/vertical_shear_20261218_19.png",
-                      "full_bytes": 996191
-                    },
-                    {
-                      "id": "aviation_vertical_shear_20261218_20",
-                      "lead": 18,
-                      "lead_label": "12-18 20:00-21:00 BJT",
-                      "valid_label": "12-18 20:00-21:00 BJT",
-                      "valid_time": "2026-12-18T20:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_vertical_shear/vertical_shear_20261218_20.webp",
-                      "bytes": 1413866,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_vertical_shear/vertical_shear_20261218_20.png",
-                      "full_bytes": 1005191
-                    },
-                    {
-                      "id": "aviation_vertical_shear_20261218_21",
-                      "lead": 19,
-                      "lead_label": "12-18 21:00-22:00 BJT",
-                      "valid_label": "12-18 21:00-22:00 BJT",
-                      "valid_time": "2026-12-18T21:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_vertical_shear/vertical_shear_20261218_21.webp",
-                      "bytes": 1426668,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_vertical_shear/vertical_shear_20261218_21.png",
-                      "full_bytes": 1009665
-                    },
-                    {
-                      "id": "aviation_vertical_shear_20261218_22",
-                      "lead": 20,
-                      "lead_label": "12-18 22:00-23:00 BJT",
-                      "valid_label": "12-18 22:00-23:00 BJT",
-                      "valid_time": "2026-12-18T22:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_vertical_shear/vertical_shear_20261218_22.webp",
-                      "bytes": 1444886,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_vertical_shear/vertical_shear_20261218_22.png",
-                      "full_bytes": 1017873
-                    }
-                  ],
-                  "bytes": 2175212,
-                  "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/vertical_shear_T13_T20_4x2.png",
-                  "full_bytes": 2477030
-                },
-                {
-                  "id": "aviation_horizontal_gradient_overview",
-                  "lead": 0,
-                  "lead_label": "10米水平风速梯度",
-                  "valid_label": "T13-T20",
-                  "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/horizontal_gradient_T13_T20_4x2.webp",
-                  "individual_frames": [
-                    {
-                      "id": "aviation_horizontal_gradient_20261218_15",
-                      "lead": 13,
-                      "lead_label": "12-18 15:00-16:00 BJT",
-                      "valid_label": "12-18 15:00-16:00 BJT",
-                      "valid_time": "2026-12-18T15:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_horizontal_gradient/horizontal_gradient_20261218_15.webp",
-                      "bytes": 1812726,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_horizontal_gradient/horizontal_gradient_20261218_15.png",
-                      "full_bytes": 1241651
-                    },
-                    {
-                      "id": "aviation_horizontal_gradient_20261218_16",
-                      "lead": 14,
-                      "lead_label": "12-18 16:00-17:00 BJT",
-                      "valid_label": "12-18 16:00-17:00 BJT",
-                      "valid_time": "2026-12-18T16:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_horizontal_gradient/horizontal_gradient_20261218_16.webp",
-                      "bytes": 1822338,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_horizontal_gradient/horizontal_gradient_20261218_16.png",
-                      "full_bytes": 1245709
-                    },
-                    {
-                      "id": "aviation_horizontal_gradient_20261218_17",
-                      "lead": 15,
-                      "lead_label": "12-18 17:00-18:00 BJT",
-                      "valid_label": "12-18 17:00-18:00 BJT",
-                      "valid_time": "2026-12-18T17:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_horizontal_gradient/horizontal_gradient_20261218_17.webp",
-                      "bytes": 1848760,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_horizontal_gradient/horizontal_gradient_20261218_17.png",
-                      "full_bytes": 1252230
-                    },
-                    {
-                      "id": "aviation_horizontal_gradient_20261218_18",
-                      "lead": 16,
-                      "lead_label": "12-18 18:00-19:00 BJT",
-                      "valid_label": "12-18 18:00-19:00 BJT",
-                      "valid_time": "2026-12-18T18:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_horizontal_gradient/horizontal_gradient_20261218_18.webp",
-                      "bytes": 1891364,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_horizontal_gradient/horizontal_gradient_20261218_18.png",
-                      "full_bytes": 1269771
-                    },
-                    {
-                      "id": "aviation_horizontal_gradient_20261218_19",
-                      "lead": 17,
-                      "lead_label": "12-18 19:00-20:00 BJT",
-                      "valid_label": "12-18 19:00-20:00 BJT",
-                      "valid_time": "2026-12-18T19:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_horizontal_gradient/horizontal_gradient_20261218_19.webp",
-                      "bytes": 1962558,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_horizontal_gradient/horizontal_gradient_20261218_19.png",
-                      "full_bytes": 1293860
-                    },
-                    {
-                      "id": "aviation_horizontal_gradient_20261218_20",
-                      "lead": 18,
-                      "lead_label": "12-18 20:00-21:00 BJT",
-                      "valid_label": "12-18 20:00-21:00 BJT",
-                      "valid_time": "2026-12-18T20:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_horizontal_gradient/horizontal_gradient_20261218_20.webp",
-                      "bytes": 2001182,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_horizontal_gradient/horizontal_gradient_20261218_20.png",
-                      "full_bytes": 1305034
-                    },
-                    {
-                      "id": "aviation_horizontal_gradient_20261218_21",
-                      "lead": 19,
-                      "lead_label": "12-18 21:00-22:00 BJT",
-                      "valid_label": "12-18 21:00-22:00 BJT",
-                      "valid_time": "2026-12-18T21:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_horizontal_gradient/horizontal_gradient_20261218_21.webp",
-                      "bytes": 2009132,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_horizontal_gradient/horizontal_gradient_20261218_21.png",
-                      "full_bytes": 1306278
-                    },
-                    {
-                      "id": "aviation_horizontal_gradient_20261218_22",
-                      "lead": 20,
-                      "lead_label": "12-18 22:00-23:00 BJT",
-                      "valid_label": "12-18 22:00-23:00 BJT",
-                      "valid_time": "2026-12-18T22:00:00+08:00",
-                      "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_horizontal_gradient/horizontal_gradient_20261218_22.webp",
-                      "bytes": 2011708,
-                      "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/hourly_horizontal_gradient/horizontal_gradient_20261218_22.png",
-                      "full_bytes": 1310539
-                    }
-                  ],
-                  "bytes": 2745238,
-                  "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/horizontal_gradient_T13_T20_4x2.png",
-                  "full_bytes": 3350814
-                },
-                {
-                  "id": "aviation_wind_series",
-                  "lead": 3,
-                  "lead_label": "时间序列",
-                  "valid_label": "T13-T20",
-                  "file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/airport_wind_timeseries.webp",
-                  "bytes": 312776,
-                  "full_file": "https://iaplacs-forecast-images-hk.oss-cn-hongkong.aliyuncs.com/iaplacs/data/current/maps/workxj_summary_20261217_18/aviation/airport_wind_timeseries.png",
-                  "full_bytes": 724626
-                }
-              ]
-            }
-          ],
-          "publication_fingerprint": "463153379128b6c043e6021eaa76ab41c944993a79024acf4f45a44ae2a77bce",
-          "publication_time": "2026-12-18T17:44:35.147470+00:00"
         }
       ]
     }
