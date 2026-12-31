@@ -60,9 +60,18 @@ sandbox against arbitrary commands or renamed/copied code.
   the same later regions.
 - The Yunnan source-signature/d02 check is retained inside the cycle. Its separate
   odd-minute cron is removed.
-- The existing 06/07 BJT partial-product workflow runs within the same job, once
-  per successful 15-minute slot while in that time window. It keeps its existing
-  product/completeness policy. Its separate cron block is removed.
+- At 06:00–07:59 BJT, the first successful cycle of each 15-minute slot
+  checks yesterday's 06 UTC Xinjiang run. It skips completed runs, which go
+  through the normal audit. It never publishes a partial Yunnan run.
+- For an incomplete Xinjiang run, netCDF4 copies only the required fields
+  on the compute node, up to the shorter d01/d02 timeline. An output written
+  in the last two minutes leaves its newest record out. Regional rain and
+  aviation share d02 when present; d01 supplies the wider region and solid
+  precipitation. The early path needs no NCO installation. A failure leaves
+  the slot open for the next cycle; success records a single partial release.
+- After WRF succeeds, a manifest pointing into the Xinjiang partial snapshots
+  directory forces a full render even if both sets have the same panel count.
+  Do not add a separate morning cron entry.
 - OpenBLAS, MKL, OpenMP, BLIS, NumExpr, Accelerate and ImageMagick thread limits
   are set to 1 before subprocesses start. This does not guarantee a total of one
   OS thread and does not alter account-wide ulimit settings.

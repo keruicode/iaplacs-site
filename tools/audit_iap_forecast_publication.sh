@@ -575,7 +575,11 @@ submit_missing_render() {
     fi
     rendered_count="$(window_count "$rendered_windows")"
     if (( rendered_count == expected_count )); then
-      continue
+      # SUCCESS can arrive after the last hourly record was already snapshotted.
+      [[ "$family" == xinjiang && "$prefix" == *_06 ]] || continue
+      grep -Fq "${SNAPSHOT_ROOT:-$SCRIPT_DIR/.partial_snapshots}/xinjiang/" \
+        "$output_root/$expected/aviation/production_manifest.json" 2>/dev/null || continue
+      log "xinjiang: replacing provisional $prefix from the completed model"
     fi
 
     log "${family^^} completed model output $prefix needs full render: Time=$time_count expected=$expected_count rendered=${rendered_count:-0}"
