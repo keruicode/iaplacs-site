@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+cycle_started=$SECONDS
 source "$(dirname "${BASH_SOURCE[0]}")/runtime_paths.sh"
 
 selected_service=""
@@ -101,7 +102,9 @@ if [[ -f "$history_state" ]]; then
 fi
 [[ "$previous_slot" =~ ^[0-9]+$ ]] || previous_slot="$history_slot"
 [[ "$history_service" =~ ^[012]$ ]] || history_service=0
-if [[ -z "$selected_service" ]] && (( failed == 0 && deferred == 0 && previous_slot != history_slot )); then
+# Leave the second minute for history only if current products finished promptly.
+if [[ -z "$selected_service" ]] && (( ! failed && ! deferred && previous_slot != history_slot &&
+                                       SECONDS - cycle_started < 60 )); then
   service="${services[$history_service]}"
   AUDIT_PHASE=history OUTPUT_AUDIT_RUNS=5 MODEL_AUDIT_RUNS=8 run_stage \
     "$IAPLACS_SCRIPT_DIR/audit_iap_forecast_publication.sh" --service "$service" || true

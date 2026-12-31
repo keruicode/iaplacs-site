@@ -11,6 +11,53 @@ import pytest
 AUDITOR = Path(__file__).resolve().parents[1] / "audit_iap_forecast_publication.sh"
 
 
+@pytest.mark.parametrize(
+    "receipt, partial, wait",
+    [
+        (None, False, False),
+        ("bad", False, False),
+        ("1700000001", False, False),
+        ("1699999760", False, False),
+        ("1699999931", False, True),
+        ("1699999931", True, False),
+    ],
+)
+def test_pages_lag_only_delays_just_pushed_absent_run(
+    tmp_path: Path, receipt: str | None, partial: bool, wait: bool
+) -> None:
+    source = AUDITOR.read_text(encoding="utf-8")
+    body = source.split("audit_output() {", 1)[1]
+    body = body.split("\naudit_shangrao_output()", 1)[0]
+    run = tmp_path / "20261231_12"
+    run.mkdir()
+    if receipt is not None:
+        (run / ".catalog-pushed").write_text(receipt + "\n", encoding="ascii")
+    script = """
+set -euo pipefail
+OUTPUT_ROOT=$1
+SERVICE=yunnan PUBLIC_PREFIX=airport_yunnan_ PUBLIC_SERVICE=airport
+WIDE_FRAME=airport_national PUBLISHER=publisher IAPLACS_SCRIPT_DIR=/scripts
+date() { echo 1700000000; }
+panel_windows() { echo one; }
+window_count() { echo 1; }
+local_sequences_are_valid() { return 0; }
+public_windows() {
+  if [[ "$3" == airport_region && "$PARTIAL" == 1 ]]; then echo one; fi
+}
+log() { echo "$*"; }
+run_action() { echo "$*"; }
+audit_output() {"""
+    result = subprocess.run(
+        ["bash", "-c", script + body + "\naudit_output 20261231_12", "test", tmp_path],
+        env=dict(os.environ, PARTIAL=str(int(partial))),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert ("awaiting Pages deployment" in result.stdout) == wait
+    assert ("--output-run 20261231_12" in result.stdout) != wait
+
+
 @pytest.mark.parametrize("status, failures", [(0, 0), (1, 1), (75, 0), (129, 1)])
 def test_action_failure_does_not_abort_audit(status: int, failures: int) -> None:
     source = AUDITOR.read_text(encoding="utf-8")

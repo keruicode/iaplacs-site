@@ -28,12 +28,18 @@ for name in audit_iap_forecast_publication.sh publish_ningxia_downloads.sh publi
   cp "$0" "$work/scripts/$name"
 done
 cp "$tools/tests/publication_runtime_fixture.sh" "$work/scripts/runtime_paths.sh"
+printf '%s\n' 'SECONDS=$((SECONDS + ${MOCK_DELAY:-0}))' >> "$work/scripts/runtime_paths.sh"
 touch "$work/config/ningxia-downloads.enabled"
 bash "$work/scripts/run_website_cycle.sh" > "$work/log"
 [[ "$(awk -F'|' '/^audit_iap/ {print $3}' "$work/calls" | paste -sd, -)" == 'models,models,models,latest,latest,latest' ]]
 [[ "$(tail -n 1 "$work/calls")" == 'publish_ningxia_downloads.sh|--recent 1|unset|unset|unset' ]]
 ! grep -q '|5|8$' "$work/calls"
 printf '0 0\n' > "$work/state/plot-cycle/history-slot"
+: > "$work/calls"
+MOCK_DELAY=60 bash "$work/scripts/run_website_cycle.sh" >> "$work/log"
+[[ "$(cat "$work/state/plot-cycle/history-slot")" == '0 0' ]]
+[[ "$(grep -c 'audit_iap.*|1|1$' "$work/calls")" == 6 ]]
+! grep -q '|5|8$' "$work/calls"
 : > "$work/calls"
 bash "$work/scripts/run_website_cycle.sh" >> "$work/log"
 [[ "$(grep -c 'audit_iap.*|1|1$' "$work/calls")" == 6 ]]

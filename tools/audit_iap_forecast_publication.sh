@@ -395,6 +395,7 @@ repair_exact_run() {
 
 audit_output() {
   local run="$1" output="$OUTPUT_ROOT/$1" public_run="$PUBLIC_PREFIX$1"
+  local pushed now
   local region national frozen public_region public_national public_frozen="" counts aviation_public=1
   [[ "$SERVICE" != ningxia || "$run" > 20260912_17 ]] || return 0
   region="$(panel_windows "$output/captioned_t13_t48" '')"
@@ -425,6 +426,16 @@ audit_output() {
   fi
   if [[ "$public_region" != "$region" || "$public_national" != "$national" ||
         "$public_frozen" != "$frozen" || "$aviation_public" == 0 ]]; then
+    # Pages may still serve the previous catalog after a successful push.
+    # Never postpone a failed push or a partially visible run.
+    if [[ -z "$public_region$public_national$public_frozen" && -s "$output/.catalog-pushed" ]] &&
+       read -r pushed < "$output/.catalog-pushed" && [[ "$pushed" =~ ^[1-9][0-9]{9}$ ]]; then
+      now="$(date +%s)"
+      if (( now >= pushed && now - pushed < 240 )); then
+        log "$run awaiting Pages deployment; pushed $((now - pushed))s ago"
+        return 0
+      fi
+    fi
     log "$run public sequence mismatch; republish $counts first=${region%%,*}"
     run_action "$IAPLACS_SCRIPT_DIR/$PUBLISHER" --output-run "$run"
     return

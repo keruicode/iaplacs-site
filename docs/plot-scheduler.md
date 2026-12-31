@@ -50,10 +50,11 @@ sandbox against arbitrary commands or renamed/copied code.
 - A scheduled cycle visits the three regions sequentially. It looks at new
   model output first, then checks the latest published products, then the
   Ningxia download. Only an idle, successful cycle performs historical repair:
-  one region per 20-minute slot, rotating across the three.
+  one region per 20-minute slot, rotating across the three. If current work
+  takes a minute or more, the next idle cycle tries the same slot.
 - An existing WRF completion allocation can run the selected region without
-  waiting for the other two. The regional audit and publish locks also cover
-  this path. Exit 75 defers that region; no processes are left waiting on the
+  waiting for the other two. The regional publish lock also covers this path.
+  Exit 75 defers that region; no processes are left waiting on the
   login node. The next cycle can retry a failed upload from rendered output.
 - The starting region rotates so a repeatedly timed-out job cannot always starve
   the same later regions.
@@ -84,6 +85,13 @@ that allocation's output. Look for `stage=queue`, `stage=diagnostic_render`,
 Queue time starts at eligibility, not at submission of a dependent job.
 Parent stages can include child stages; do not sum the durations. A successful
 upload alone is not proof that the public catalog references the assets.
+
+After a successful batch push the run directory records the Unix time in
+`.catalog-pushed`. If both public rain views and the solid precipitation
+view are still absent, the audit allows up to four minutes for Pages to switch
+before sending the same run again. It never sleeps. Missing, invalid, future
+or expired receipts do not delay repair. A partially visible rain sequence
+is checked immediately. The receipt does not replace diagnostic checks.
 
 Compare the run ID and the actual list of valid times in the public catalog.
 Only compare like-for-like model initializations. The first precipitation

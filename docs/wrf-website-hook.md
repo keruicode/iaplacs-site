@@ -14,20 +14,23 @@ The hook is enabled by `Website/config/website-wrf-hook.enabled`. Removing that
 file disables the hook without changing the WRF submission code. Existing Slurm
 jobs retain their originally submitted script and do not receive this hook.
 
-`run_website_cycle.sh --service ningxia|yunnan|xinjiang` uses the same global
-cycle lock as the existing two-minute cron. It audits missing products and retries
-publication through the existing publishers. Busy invocations defer to cron.
+The Ningxia hook checks WRF success and publishes the exact run, then its NetCDF
+download if enabled. Yunnan and Xinjiang use `run_website_cycle.sh --service`
+with a separate cycle lock for each region. Neither path waits for another
+region's full audit. A publisher lock prevents concurrent publication of the
+same region. Busy invocations defer to cron.
 The hook does not bypass `afterok`, and failed WRF runs with usable output remain
 the responsibility of the existing audit policy.
 
 The two-minute cycle checks only the latest completed/output run of each service,
-sequentially in the existing allocation. Numerical thread caps and the global
-nonblocking cycle lock remain unchanged. After all current chart checks, it
+sequentially in the existing allocation. Numerical thread caps and the
+nonblocking lock for the scheduled cycle remain in place. After current checks, it
 checks the latest Ningxia NC download. Every 20 minutes one service receives a
 historical audit (five output runs, up to eight model runs); the service rotates,
 so all three receive a historical audit in approximately one hour. Actual timing
 depends on job duration and queue availability. Maintenance is deferred when a
-current stage fails, and targeted WRF hook calls do not run history maintenance.
+current stage fails, a region is busy, or current checks take at least 60 seconds.
+Targeted WRF hook calls do not run history maintenance.
 The first cycle initializes the maintenance clock without immediately doing a
 full history scan. A failed maintenance service does not prevent rotation.
 

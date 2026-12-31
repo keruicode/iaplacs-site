@@ -36,8 +36,10 @@ for region in Ningxia AllRain NingxiaFrozen; do
 done
 if commit_rc=7 bash "$root/publish_worknx_ningxia_to_github.sh" --run "$run"; then exit 1; fi
 [[ ! -e "$OUTPUT_ROOT/$run/supercooled/.published-sha256" ]]
+[[ ! -e "$OUTPUT_ROOT/$run/.catalog-pushed" ]]
 : > "$calls"
 bash "$root/publish_worknx_ningxia_to_github.sh" --run "$run"
 [[ $(grep -c '^1 ' "$calls") == 1 && $(grep -c '^0 ' "$calls") == 3 ]]
 [[ -s "$OUTPUT_ROOT/$run/supercooled/.published-sha256" ]]
+[[ $(< "$OUTPUT_ROOT/$run/.catalog-pushed") =~ ^[1-9][0-9]{9}$ ]]
 echo 'PASS: independent Ningxia staging, failed diagnostic isolation, single commit, receipt after success'

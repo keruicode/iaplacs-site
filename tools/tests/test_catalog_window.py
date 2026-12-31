@@ -55,6 +55,31 @@ def test_partial_airport_batch_cannot_evict_history(
     assert catalog.retained_cutoff(data, "airport") == ""
 
 
+@pytest.mark.parametrize("service", ["airport", "ningxia", "xinjiang"])
+def test_repair_preserves_catalog_order(
+    service: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = retained(service)
+    run = data["services"][service]["runs"][0]
+    products = run.setdefault("products", [{"id": f"{service}_precip_series"}])
+    current = {**run, "products": products.copy()}
+    for kind in ("radar", "visibility", "supercooled_cloud", "supercooled_rain"):
+        products.append({"id": f"{service}_{kind}"})
+    if service == "xinjiang":
+        products.append({"id": "xinjiang_airport_aviation_temperature"})
+    expected = [item["id"] for item in products]
+    updated = {"id": f"{service}_visibility", "version": 2}
+
+    def read_product(*args: object, asset_subdir: str, **kwargs: object) -> list[dict]:
+        return [updated] if asset_subdir == "visibility" else []
+
+    monkeypatch.setattr(catalog, "build_airport_aviation_products", read_product)
+    result = catalog.merge_existing_runs([current], data, service)
+    actual = next(r["products"] for r in result if r["id"] == run["id"])
+    assert [item["id"] for item in actual] == expected
+    assert updated in actual
+
+
 @pytest.mark.parametrize("service", ["ningxia", "xinjiang", "airport"])
 def test_only_expired_directories_are_skipped(
     tmp_path: Path, service: str, monkeypatch: pytest.MonkeyPatch

@@ -21,4 +21,7 @@ confirm_diagnostics() {
     sha256sum "$manifest" | cut -d' ' -f1 > "$receipt.tmp.$$"
     mv "$receipt.tmp.$$" "$receipt"
   done
+  receipt="$output/.catalog-pushed"
+  date +%s > "$receipt.tmp.$$"
+  mv "$receipt.tmp.$$" "$receipt"
 }

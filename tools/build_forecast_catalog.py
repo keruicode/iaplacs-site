@@ -1621,25 +1621,7 @@ def merge_existing_runs(
             if run_id in merged:
                 preserve_individual_frames(run, merged[run_id])
                 if service_key in {"airport", "ningxia", "xinjiang"}:
-                    preserve_missing_products(
-                        run, merged[run_id], prefix=f"{service_key}_supercooled_",
-                    )
-                if service_key == "xinjiang":
-                    preserve_missing_products(run, merged[run_id], prefix="xinjiang_radar")
-                    preserve_missing_products(run, merged[run_id], prefix="xinjiang_visibility")
-                    preserve_missing_products(
-                        run,
-                        merged[run_id],
-                        prefix="xinjiang_airport_aviation_",
-                    )
-                if service_key == "ningxia":
-                    preserve_missing_products(run, merged[run_id], prefix="ningxia_radar")
-                    preserve_missing_products(
-                        run, merged[run_id], prefix="ningxia_visibility",
-                    )
-                if service_key == "airport":
-                    preserve_missing_products(run, merged[run_id], prefix="airport_radar")
-                    preserve_missing_products(run, merged[run_id], prefix="airport_visibility")
+                    preserve_missing_products(run, merged[run_id], service_key)
             merged[run_id] = run
 
     # Diagnostic uploads may have no local rain assets after OSS staging cleanup.
@@ -1662,8 +1644,10 @@ def merge_existing_runs(
                 prefix, run.get("published_at", ""), category=category, asset_subdir=subdir,
             )
             if additions:
-                ids = {product["id"] for product in additions}
-                run["products"] = [p for p in run.get("products", []) if p.get("id") not in ids] + additions
+                # Updating one diagnostic should not move it to the end of the menu.
+                products = {p["id"]: p for p in run.get("products", [])}
+                products.update((p["id"], p) for p in additions)
+                run["products"] = list(products.values())
 
     runs = list(merged.values())
     for run in runs:
@@ -1725,15 +1709,18 @@ def preserve_individual_frames(current_run: dict, existing_run: dict) -> None:
 
 
 def preserve_missing_products(
-    current_run: dict, existing_run: dict, *, prefix: str
+    current_run: dict, existing_run: dict, service: str
 ) -> None:
-    """Retain OSS-only products after temporary server-side rasters are cleaned."""
+    """Keep OSS-only products in published order, even on a rain-only retry."""
+    prefixes = (f"{service}_radar", f"{service}_visibility", f"{service}_supercooled_")
+    if service == "xinjiang":
+        prefixes += ("xinjiang_airport_aviation_",)
     current_ids = {
         str(product.get("id", "")) for product in current_run.get("products", [])
     }
     for product in existing_run.get("products", []):
         product_id = str(product.get("id", ""))
-        if product_id.startswith(prefix) and product_id not in current_ids:
+        if product_id.startswith(prefixes) and product_id not in current_ids:
             current_run.setdefault("products", []).append(product)
 
 
