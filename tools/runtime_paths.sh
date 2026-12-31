@@ -35,6 +35,42 @@ iaplacs_script_root() {
   fi
 }
 
+# Trimmed panels have no outer margin. Keep the color scale separate from
+# the adjacent latitude labels; preserve each input tile at its native size.
+iaplacs_rain_montage() {
+  local output="$1" grid="$2"
+  shift 2
+  montage "$@" -tile "$grid" -geometry '100%x100%+26+15' -background white "$output"
+}
+
+# Match the version boundary used by radar and visibility. Keep explicit overrides.
+iaplacs_aviation_renderer() {
+  local name=render_yunnan_airport_aviation_preview.py
+  if [[ "$1" > 20261231_17 && "$2" == "$IAPLACS_SCRIPT_DIR/$name" && -s "$IAPLACS_SCRIPT_DIR/maps/$name" ]]; then
+    printf '%s\n' "$IAPLACS_SCRIPT_DIR/maps/$name"
+  else
+    printf '%s\n' "$2"
+  fi
+}
+
+# List only the initialization file of each run, newest first. Avoid walking
+# the WRF trees or treating renamed outputs and restarted files as live runs.
+iaplacs_wrf_candidates() {
+  local root="${1%/}" run_dir stamp source
+  while IFS= read -r run_dir; do
+    stamp="${run_dir##*/}"
+    [[ "$stamp" =~ ^20[0-9]{8}$ ]] || continue
+    source="$run_dir/gfs/wrf/wrfout_d01_${stamp:0:4}-${stamp:4:2}-${stamp:6:2}_${stamp:8:2}:00:00"
+    [[ ! -f "$source" ]] || printf '%s\n' "$source"
+  done < <(
+    if [[ "${root##*/}" =~ ^20[0-9]{8}$ ]]; then
+      printf '%s\n' "$root"
+    else
+      find "$root" -mindepth 1 -maxdepth 1 -type d -name '20????????' -print | LC_ALL=C sort -r
+    fi
+  )
+}
+
 # Guard before entry scripts can import Python, read NetCDF, or render NCL.
 # Transfer-only remote publication steps and SSH recovery are not renderers.
 case "$(basename "$0")" in

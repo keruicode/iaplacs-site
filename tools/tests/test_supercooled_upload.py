@@ -10,16 +10,13 @@ from PIL import Image
 
 
 @pytest.mark.parametrize("fail", [False, True])
-def test_serial_batch(tmp_path, fail):
-    source = (
-        Path(__file__).parents[1] / "publish_airport_aviation_to_oss.sh"
-    ).read_text()
-    block = source.split("upload_started=$SECONDS\n", 1)[1].split(
-        'echo "OSS upload seconds=', 1
-    )[0]
+def test_serial_batch(tmp_path: Path, fail: bool) -> None:
+    helper = Path(__file__).parents[1] / "oss_rasters.sh"
+    (tmp_path / "incoming").mkdir()
     destination = tmp_path / "data/current/maps/sample/supercooled"
     destination.mkdir(parents=True)
-    (destination / "map.png").touch()
+    (destination / "map.png").write_bytes(b"png")
+    (destination / "map.webp").write_bytes(b"webp")
     capture = tmp_path / "calls"
     mock = tmp_path / "ossutil"
     mock.write_text(
@@ -29,18 +26,28 @@ def test_serial_batch(tmp_path, fail):
     mock.chmod(0o700)
     env = {
         **os.environ,
-        "SITE_REPO": str(tmp_path),
-        "AVIATION_DEST": str(destination),
-        "ASSET_SUBDIR": "supercooled",
-        "PREFIX": "iaplacs",
-        "OSSUTIL_BIN": str(mock),
+        "HOME": str(tmp_path),
+        "IAPLACS_OSS_PREFIX": "iaplacs",
+        "IAPLACS_OSSUTIL_BIN": str(mock),
+        "IAPLACS_ASSET_FORCE_UPLOAD": "1",
+        "IAPLACS_ASSET_BASE_URL": "https://test.invalid",
         "IAPLACS_OSS_BUCKET": "test-bucket",
         "IAPLACS_OSS_ENDPOINT": "test-endpoint",
         "CAPTURE": str(capture),
         "FAIL": "7" if fail else "0",
     }
     result = subprocess.run(
-        ["bash", "-c", "set -Eeuo pipefail\n" + block],
+        [
+            "bash",
+            "-c",
+            (
+                'source "$1"; curl() { return 0; }; '
+                'iaplacs_upload_rasters "$2" data/current/maps/sample/supercooled'
+            ),
+            "fixture",
+            str(helper),
+            str(destination),
+        ],
         env=env,
         capture_output=True,
         text=True,
@@ -60,9 +67,8 @@ def test_serial_batch(tmp_path, fail):
         assert "Cache-Control:no-cache#Content-Type:image/webp" in lines
 
 
-def test_conversion_preserves_bytes_and_mtime(tmp_path):
-    script = Path(__file__).parents[1] / "publish_airport_aviation_to_oss.sh"
-    code = script.read_text().split("<<'PY'\n", 1)[1].split("\nPY\n", 1)[0]
+def test_conversion_preserves_bytes_and_mtime(tmp_path: Path) -> None:
+    script = Path(__file__).parents[1] / "prepare_forecast_webp.py"
     for name in ["a", "b"]:
         source = tmp_path / f"{name}.png"
         with Image.new("RGB", (50, 30), (20, 70, 120)) as image:
@@ -72,7 +78,16 @@ def test_conversion_preserves_bytes_and_mtime(tmp_path):
             image.thumbnail((6000, 6000), Image.Resampling.LANCZOS)
             image.save(tmp_path / f"{name}.expected", "WEBP", quality=95, method=6)
             image.close()
-    subprocess.run([sys.executable, "-c", code, str(tmp_path)], check=True)
+    subprocess.run(
+        [
+            sys.executable,
+            str(script),
+            "--cache",
+            str(tmp_path / "conversions.json"),
+            *sorted(tmp_path.glob("*.png")),
+        ],
+        check=True,
+    )
     for source in tmp_path.glob("*.png"):
         output = source.with_suffix(".webp")
         assert output.read_bytes() == source.with_suffix(".expected").read_bytes()

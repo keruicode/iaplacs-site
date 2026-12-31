@@ -41,12 +41,12 @@ if (( active >= 1 )); then
   echo 'Website plot slot busy; retry on next cron tick'
   exit 75
 fi
-# The state file covers scheduler visibility lag immediately after sbatch.
+# Leave room for cron jitter: the next idle two-minute tick can be 119s later.
 receipt="$logs/plot-last-submit"
 if [[ -f "$receipt" ]]; then
   read -r previous_id previous_epoch < "$receipt" || true
   now="$(date +%s)"
-  if [[ "${previous_epoch:-}" =~ ^[0-9]+$ ]] && (( now - previous_epoch < 120 )); then
+  if [[ "${previous_epoch:-}" =~ ^[0-9]+$ ]] && (( now >= previous_epoch && now - previous_epoch < 90 )); then
     echo 'Recent plot submission; wait for scheduler visibility'
     exit 0
   fi

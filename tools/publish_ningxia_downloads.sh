@@ -30,7 +30,7 @@ completed=0
 for run in "${runs[@]}"; do
   wrf="$model/$run/gfs/wrf"
   [[ -f "$wrf/rsl.error.0000" ]] || continue
-  tail -n 200 "$wrf/rsl.error.0000" | grep -q 'SUCCESS COMPLETE WRF' || continue
+  tail -n 200 "$wrf/rsl.error.0000" | grep 'SUCCESS COMPLETE WRF' >/dev/null || continue
   stamp="${run:0:4}-${run:4:2}-${run:6:2}_${run:8:2}:00:00"
   source="$wrf/wrfout_d01_$stamp"
   [[ ! -f "$wrf/wrfout_d02_$stamp" ]] || source="$wrf/wrfout_d02_$stamp"

@@ -115,25 +115,21 @@ wrf_time_count() {
 wrf_completed_successfully() {
   local rsl_file
   rsl_file="$(dirname "$1")/rsl.error.0000"
-  [[ -f "$rsl_file" ]] && tail -n 200 "$rsl_file" | grep -q 'SUCCESS COMPLETE WRF'
+  [[ -f "$rsl_file" ]] && tail -n 200 "$rsl_file" | grep 'SUCCESS COMPLETE WRF' >/dev/null
 }
 
 while IFS= read -r line; do
   source_path="$line"
+  wrf_completed_successfully "$source_path" || continue
   source_size="$(stat -c '%s' "$source_path")"
   if (( source_size < MIN_WRFOUT_BYTES )); then
     continue
   fi
   time_count="$(wrf_time_count "$source_path")"
   [[ "$time_count" =~ ^[0-9]+$ ]] && (( time_count >= MIN_TIME_COUNT )) || continue
-  wrf_completed_successfully "$source_path" || continue
   sources+=("$source_path")
   [[ "${#sources[@]}" -ge "$count" ]] && break
-done < <(
-  find "$WORK_YN_ROOT" -maxdepth 4 -type f \
-    -name 'wrfout_d01_*' -printf '%p\n' \
-    | sort -r
-)
+done < <(iaplacs_wrf_candidates "$WORK_YN_ROOT")
 
 if [[ "${#sources[@]}" -eq 0 ]]; then
   echo "ERROR: no completed WORK_yn wrfout source found" >&2
@@ -282,15 +278,13 @@ render_source() {
   totals_json="$run_dir/airport_precip_totals.json"
   manifest_json="$run_dir/manifest_fragment.json"
 
-  if ! compgen -G "$wrf_dir/wrfout_d01_*" >/dev/null; then
-    echo "ERROR: wrfout_d01 files are unavailable beside $source_path" >&2
-    return 1
-  fi
+  [[ -f "$source_path" ]] || { echo "ERROR: missing $source_path" >&2; return 1; }
   time_count="$(wrf_time_count "$source_path")"
   [[ "$time_count" =~ ^[0-9]+$ ]] && (( time_count >= MIN_TIME_COUNT )) || {
     echo "ERROR: T13 is not available in $source_path" >&2
     return 1
   }
+  local parent_last_lead=$((time_count - 1))
   regional_source_path="$source_path"
   regional_domain="d01"
   nested_candidate="${source_path/wrfout_d01_/wrfout_d02_}"
@@ -325,7 +319,7 @@ render_source() {
     YUNNAN_CITY_SHP_FILE="$YUNNAN_CITY_SHP_FILE" \
     RAIN_COMPONENT_MODE=total \
     RAIN_OUTPUT_AREA=yunnan_airport \
-    "$NCL_BIN" "$NCL_SCRIPT" </dev/null
+    IAPLACS_WRF_SOURCE="$regional_source_path" "$NCL_BIN" "$NCL_SCRIPT" </dev/null
 
   local panels=()
   mapfile -t panels < <(find "$panel_dir" -maxdepth 1 -type f -name '*_rain_hour_*_BJT.png' -print | sort)
@@ -349,7 +343,7 @@ render_source() {
     captioned_panels+=("$caption_dir/$(basename "$panel")")
   done
 
-  montage "${captioned_panels[@]}" -tile "$overview_grid" -geometry '100%x100%+2+2' -background white "$overview"
+  iaplacs_rain_montage "$overview" "$overview_grid" "${captioned_panels[@]}"
   add_overview_header "$overview" "$init_bjt"
   touch -r "$regional_source_path" "$overview"
 
@@ -360,7 +354,7 @@ render_source() {
     WORK_NX_NATIONAL_REGION_MODE=yunnan_national \
     RAIN_COMPONENT_MODE=frozen \
     RAIN_OUTPUT_AREA=yunnan_hail_warning \
-    "$NCL_BIN" "$NATIONAL_NCL_SCRIPT" </dev/null
+    IAPLACS_WRF_SOURCE="$source_path" "$NCL_BIN" "$NATIONAL_NCL_SCRIPT" </dev/null
   local frozen_panels=() frozen_captioned_panels=()
   mapfile -t frozen_panels < <(find "$frozen_panel_dir" -maxdepth 1 -type f -name '*_yunnan_hail_warning_rain_hour_*_BJT.png' -print | sort)
   if (( ${#frozen_panels[@]} != panel_count )); then
@@ -372,7 +366,7 @@ render_source() {
     caption_panel "$panel" "$frozen_caption_dir" 0
     frozen_captioned_panels+=("$frozen_caption_dir/$(basename "$panel")")
   done
-  montage "${frozen_captioned_panels[@]}" -tile "$overview_grid" -geometry '100%x100%+2+2' -background white "$frozen_overview"
+  iaplacs_rain_montage "$frozen_overview" "$overview_grid" "${frozen_captioned_panels[@]}"
   add_overview_header "$frozen_overview" "$init_bjt"
   touch -r "$source_path" "$frozen_overview"
 
@@ -380,7 +374,7 @@ render_source() {
     WORK_NX_NATIONAL_PNG_DIR="$national_panel_dir" \
     WORK_NX_NATIONAL_PROVINCE_SHP_FILE="$YUNNAN_PROVINCE_SHP_FILE" \
     WORK_NX_NATIONAL_REGION_MODE=yunnan_national \
-    "$NCL_BIN" "$NATIONAL_NCL_SCRIPT" </dev/null
+    IAPLACS_WRF_SOURCE="$source_path" "$NCL_BIN" "$NATIONAL_NCL_SCRIPT" </dev/null
   local national_panels=() national_captioned_panels=()
   mapfile -t national_panels < <(find "$national_panel_dir" -maxdepth 1 -type f -name '*_national_rain_hour_*_BJT.png' -print | sort)
   if (( ${#national_panels[@]} != panel_count )); then
@@ -391,20 +385,21 @@ render_source() {
     caption_panel "$panel" "$national_caption_dir" 0
     national_captioned_panels+=("$national_caption_dir/$(basename "$panel")")
   done
-  montage "${national_captioned_panels[@]}" -tile "$overview_grid" -geometry '100%x100%+2+2' -background white "$national_overview"
+  iaplacs_rain_montage "$national_overview" "$overview_grid" "${national_captioned_panels[@]}"
   add_overview_header "$national_overview" "$init_bjt"
   touch -r "$source_path" "$national_overview"
   # Keep only BJT-aligned accumulation windows for this forecast run.
   rm -f "$run_dir"/Precip_accum_*h_WRF_YunnanAirports_T13_T*_InitUTC_"${run_date}"_"${run_hour}"_00*combined_overview_1x1_grid.*
   rm -f "$panel_dir"/*_national_accum_*.png
   for accum_hours in 12 24; do
+    (( parent_last_lead >= 12 + accum_hours )) || continue
     local accum_source accum_overview accum_name accum_start accum_end
     WORK_NX_WRF_DIR="$wrf_dir" \
       WORK_NX_NATIONAL_PNG_DIR="$panel_dir" \
       WORK_NX_NATIONAL_PROVINCE_SHP_FILE="$YUNNAN_PROVINCE_SHP_FILE" \
       WORK_NX_NATIONAL_REGION_MODE=yunnan_national \
       RAIN_ACCUM_HOURS="$accum_hours" \
-      "$NCL_BIN" "$NATIONAL_NCL_SCRIPT" </dev/null
+      IAPLACS_WRF_SOURCE="$source_path" "$NCL_BIN" "$NATIONAL_NCL_SCRIPT" </dev/null
     while IFS= read -r accum_source; do
       [[ -n "$accum_source" ]] || continue
       accum_name="$(basename "$accum_source")"
@@ -425,7 +420,7 @@ render_source() {
   mkdir -p "$run_dir/aviation"
   aviation_count=$((last_lead - 12))
   echo "Rendering Yunnan airport aviation products T13-T${last_lead} for $run_prefix"
-  "$PYTHON_BIN" "$AVIATION_RENDERER" \
+  "$PYTHON_BIN" "$(iaplacs_aviation_renderer "$run_prefix" "$AVIATION_RENDERER")" \
     --input "$regional_source_path" \
     --output "$run_dir/aviation" \
     --province-shp "$YUNNAN_PROVINCE_SHP_FILE" \
@@ -435,7 +430,7 @@ render_source() {
     --run-id "$run_prefix" \
     --regional-domain "$regional_domain" \
     --production
-  "$PYTHON_BIN" "$POINT_SCRIPT" --wrf-dir "$wrf_dir" --domain "$regional_domain" --output "$totals_json" --start 13 --end "$last_lead"
+  "$PYTHON_BIN" "$POINT_SCRIPT" --input "$regional_source_path" --domain "$regional_domain" --output "$totals_json" --start 13 --end "$last_lead"
   write_manifest "$manifest_json" "$run_prefix" "$source_path" "$regional_source_path" "$regional_domain" "$overview" "$totals_json" "$last_lead"
   echo "Rendered $overview"
 }

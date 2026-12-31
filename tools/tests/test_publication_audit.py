@@ -21,6 +21,8 @@ def test_action_failure_does_not_abort_audit(status: int, failures: int) -> None
         "run_action() {"
         + function
         + f"\nrun_action bash -c 'exit {status}'\n"
+        + "run_action printf 'SAME_SERVICE\\n'\n"
+        + "ACTION_BUSY=0\n"  # A new --service worker starts with fresh state.
         + "run_action printf 'NEXT_SERVICE\\n'\n"
         + "printf 'FAILURES=%s\\n' \"$ACTION_FAILURES\"\n"
     )
@@ -28,10 +30,11 @@ def test_action_failure_does_not_abort_audit(status: int, failures: int) -> None
         ["bash", "-c", script], check=True, capture_output=True, text=True
     )
     assert "NEXT_SERVICE" in result.stdout
+    assert ("SAME_SERVICE" in result.stdout) == (status != 75)
     assert f"FAILURES={failures}" in result.stdout
 
 
-def test_dispatch_isolates_crash_and_slow_service(tmp_path: Path) -> None:
+def test_dispatch_is_serial_and_continues_after_failure(tmp_path: Path) -> None:
     source = AUDITOR.read_text(encoding="utf-8")
     function = source.split("dispatch_services() {", 1)[1].split(
         '\nif [[ "$SERVICE" == all ]]', 1
@@ -52,16 +55,19 @@ def test_dispatch_isolates_crash_and_slow_service(tmp_path: Path) -> None:
     try:
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
-            if all((tmp_path / name).exists() for name in ("xinjiang", "yunnan")):
+            if (tmp_path / "started").exists():
                 break
             time.sleep(0.05)
-        assert (tmp_path / "xinjiang").exists()
-        assert (tmp_path / "yunnan").exists()
-        assert process.poll() is None  # Ningxia is still waiting, others finished.
+        assert (tmp_path / "started").exists()
+        assert not (tmp_path / "xinjiang").exists()
+        assert not (tmp_path / "yunnan").exists()
+        assert process.poll() is None
     finally:
         (tmp_path / "release").touch()
         status = process.wait(timeout=5)
     assert status == 1  # Failure is reported, not silently swallowed.
+    assert (tmp_path / "xinjiang").exists()
+    assert (tmp_path / "yunnan").exists()
 
 
 def test_scoped_worker_lock_and_failure_retry(tmp_path: Path) -> None:
@@ -117,7 +123,7 @@ def test_scoped_worker_lock_and_failure_retry(tmp_path: Path) -> None:
         )
         assert busy.returncode == 0
         assert "already running" in busy.stdout
-        assert "PRIORITY_CHECK" in busy.stdout
+        assert "PRIORITY_CHECK" not in busy.stdout
         for service in ("xinjiang", "yunnan"):
             other = subprocess.run(
                 command + [service],
@@ -129,6 +135,7 @@ def test_scoped_worker_lock_and_failure_retry(tmp_path: Path) -> None:
             )
             assert other.returncode == 0, other.stderr
             assert "audit exit=0" in other.stdout
+            assert "PRIORITY_CHECK" in other.stdout
     finally:
         (tmp_path / "release").touch()
         first.communicate(timeout=5)
@@ -153,7 +160,16 @@ def test_installer_preserves_unrelated_cron_and_is_idempotent(tmp_path: Path) ->
     scripts = root / "scripts"
     scripts.mkdir(parents=True)
     tool_root = AUDITOR.parent
-    for name in ("runtime_paths.sh", "install_iap_fast_publication_checks.sh"):
+    for name in (
+        "runtime_paths.sh",
+        "install_iap_fast_publication_checks.sh",
+        "run_website_cycle.sh",
+        "run_plot_job.sh",
+        "submit_plot_job.sh",
+        "plot_scheduler.sh",
+        "require_plot_compute.sh",
+        "plot_runtime.py",
+    ):
         shutil.copyfile(tool_root / name, scripts / name)
     (scripts / ".runtime-root").symlink_to("..")
     for name in (AUDITOR.name, "publish_workyn_yunnan_airports_if_new.sh"):
@@ -183,9 +199,9 @@ def test_installer_preserves_unrelated_cron_and_is_idempotent(tmp_path: Path) ->
     assert cron.read_text() == installed
     assert unrelated in installed
     assert "55 * * * *" not in installed
-    for service in ("ningxia", "xinjiang", "yunnan"):
-        assert installed.count(f"--service {service}") == 1
-    assert "1-59/2 * * * *" in installed
+    assert installed.count(f"*/2 * * * * /bin/bash {scripts}/run_website_cycle.sh") == 1
+    assert " --service " not in installed
+    assert AUDITOR.name not in installed
     assert list((root / "crontab_archive").glob("crontab-before-*"))
 
 

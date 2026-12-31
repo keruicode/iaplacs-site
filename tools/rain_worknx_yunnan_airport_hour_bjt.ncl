@@ -94,7 +94,13 @@ begin
   end if
 
   system("mkdir -p " + out_dir)
-  files = systemfunc("ls -1 " + wrf_dir + "/wrfout_" + regional_domain + "_*")
+  selected_wrf = getenv("IAPLACS_WRF_SOURCE")
+  if (ismissing(selected_wrf)) then
+    files = systemfunc("ls -1 " + wrf_dir + "/wrfout_" + regional_domain + "_*")
+  else
+    files = new(1,string)
+    files(0) = selected_wrf
+  end if
   if (dimsizes(files).eq.0) then
     print("ERROR: no wrfout_" + regional_domain + " files in " + wrf_dir)
     exit

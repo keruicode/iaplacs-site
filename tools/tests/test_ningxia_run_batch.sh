@@ -25,7 +25,7 @@ root="$(mktemp -d)"
 trap 'rm -rf -- "$root"' EXIT
 export OUTPUT_ROOT="$root/maps" run=20261124_00 calls="$root/calls"
 mkdir -p "$OUTPUT_ROOT/$run/supercooled"
-cp "$tools/publish_worknx_ningxia_to_github.sh" "$root/"
+cp "$tools/publish_worknx_ningxia_to_github.sh" "$tools/forecast_batch.sh" "$root/"
 printf '%s\n' 'IAPLACS_SCRIPT_DIR="$(dirname "$0")"' 'iaplacs_runtime_root() { echo "$1"; }' > "$root/runtime_paths.sh"
 for name in render_worknx_ningxia_overview publish_worknx_summary_to_github publish_hourly_panels_to_oss publish_work_visibility publish_yunnan_radar publish_supercooled_water_path; do
   cp "$0" "$root/$name.sh"

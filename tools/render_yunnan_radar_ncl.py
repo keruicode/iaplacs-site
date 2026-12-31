@@ -11,6 +11,11 @@ import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
+from plot_runtime import require_plot_allocation
+
+if __name__ == "__main__":
+    require_plot_allocation()
+
 import numpy as np
 from netCDF4 import Dataset
 from render_work_visibility import atomic_json, is_current, select_indices

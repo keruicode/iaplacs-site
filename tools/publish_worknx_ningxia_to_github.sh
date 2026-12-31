@@ -116,7 +116,7 @@ fi
 printf '%s stage=render service=%s elapsed_seconds=%s finished\n' \
   "$(date '+%F %T')" "$SERVICE_LABEL" "$((SECONDS - render_started))"
 publish_started=$SECONDS
-printf '%s stage=publish service=%s started\n' "$(date '+%F %T')" "$SERVICE_LABEL"
+printf '%s stage=postprocess_total service=%s started\n' "$(date '+%F %T')" "$SERVICE_LABEL"
 
 if [[ "$mode" == "--output-run" ]]; then
   mapfile -t sources < <(
@@ -144,7 +144,7 @@ fi
 for source in "${sources[@]}"; do
   source_dir="$(dirname "$source")"
   run_prefix="$(basename "$source_dir")"
-  if [[ "$PUBLISH_FAMILY" == worknx_summary ]]; then
+  if [[ "$PUBLISH_FAMILY" == worknx_summary || "$PUBLISH_FAMILY" == workxj_summary ]]; then
     batch_root="$(mktemp -d "$OUTPUT_ROOT/.batch.XXXXXXXX")"
     trap 'rm -rf -- "$batch_root"' EXIT
     export NX_BATCH_DIR="$batch_root/assets"
@@ -152,10 +152,7 @@ for source in "${sources[@]}"; do
     mkdir "$NX_BATCH_DIR"
   fi
   echo "Publishing $SERVICE_LABEL regional overview: $source"
-  IAPLACS_WEBP_FORCE=1 \
-    IAPLACS_PREVIEW_FORCE=1 \
-    IAPLACS_ASSET_FORCE_UPLOAD=1 \
-    WORK_NX_ROOT="$source_dir" \
+  WORK_NX_ROOT="$source_dir" \
     PUBLISH_FAMILY="$PUBLISH_FAMILY" \
     SOURCE_LABEL="$SERVICE_LABEL" \
     SOURCE_IMAGE_GLOB="$(basename "$source")" \
@@ -170,10 +167,7 @@ for source in "${sources[@]}"; do
   )
   if [[ "${#national_sources[@]}" -gt 0 ]]; then
     echo "Publishing $SERVICE_LABEL China-sector overview: ${national_sources[0]}"
-    IAPLACS_WEBP_FORCE=1 \
-      IAPLACS_PREVIEW_FORCE=1 \
-      IAPLACS_ASSET_FORCE_UPLOAD=1 \
-      WORK_NX_ROOT="$source_dir" \
+    WORK_NX_ROOT="$source_dir" \
       PUBLISH_FAMILY="$PUBLISH_FAMILY" \
       SOURCE_LABEL="$SERVICE_LABEL" \
       SOURCE_IMAGE_GLOB="$(basename "${national_sources[0]}")" \
@@ -191,10 +185,7 @@ for source in "${sources[@]}"; do
     )
     if [[ "${#frozen_sources[@]}" -gt 0 ]]; then
       echo "Publishing $SERVICE_LABEL hail-warning overview: ${frozen_sources[0]}"
-      IAPLACS_WEBP_FORCE=1 \
-        IAPLACS_PREVIEW_FORCE=1 \
-        IAPLACS_ASSET_FORCE_UPLOAD=1 \
-        WORK_NX_ROOT="$source_dir" \
+      WORK_NX_ROOT="$source_dir" \
         PUBLISH_FAMILY="$PUBLISH_FAMILY" \
         SOURCE_LABEL="$SERVICE_LABEL hail warning" \
         SOURCE_IMAGE_GLOB="$(basename "${frozen_sources[0]}")" \
@@ -208,7 +199,7 @@ for source in "${sources[@]}"; do
   while IFS= read -r accum_source; do
     [[ -n "$accum_source" ]] || continue
     echo "Publishing $SERVICE_LABEL accumulation: $accum_source"
-    IAPLACS_WEBP_FORCE=1 IAPLACS_PREVIEW_FORCE=1 IAPLACS_ASSET_FORCE_UPLOAD=1 WORK_NX_ROOT="$source_dir" PUBLISH_FAMILY="$PUBLISH_FAMILY" SOURCE_LABEL="$SERVICE_LABEL" SOURCE_IMAGE_GLOB="$(basename "$accum_source")" MIN_FILE_AGE_SECONDS=0 "$PUBLISHER" </dev/null
+    WORK_NX_ROOT="$source_dir" PUBLISH_FAMILY="$PUBLISH_FAMILY" SOURCE_LABEL="$SERVICE_LABEL" SOURCE_IMAGE_GLOB="$(basename "$accum_source")" MIN_FILE_AGE_SECONDS=0 "$PUBLISHER" </dev/null
   done < <(find "$source_dir" -maxdepth 1 -type f -name "Precip_accum_*h_WRF_${SERVICE_FILE_TOKEN}_T13_T*_InitUTC_*_combined_overview_1x1_grid.png" | sort)
 
   if [[ -n "$HAIL_FRAME_ID" && -d "$source_dir/frozen_captioned_t13_t48" ]]; then
@@ -232,29 +223,19 @@ for source in "${sources[@]}"; do
       --run-prefix "$run_prefix" \
       --aviation-dir "$source_dir/aviation"
   fi
-  if [[ "$PUBLISH_FAMILY" == "worknx_summary" ]]; then
-    for entry in publish_work_visibility publish_yunnan_radar publish_supercooled_water_path; do
-      if ! bash "$IAPLACS_SCRIPT_DIR/$entry.sh" --profile ningxia --run "$run_prefix"; then
-        echo "WARNING: $entry $run_prefix deferred to the existing product audit" >&2
-      fi
-    done
+  if [[ -n "${NX_BATCH_DIR:-}" ]]; then
+    profile=ningxia
+    [[ "$PUBLISH_FAMILY" != workxj_summary ]] || profile=xinjiang
+    source "$IAPLACS_SCRIPT_DIR/forecast_batch.sh"
+    stage_diagnostics "$profile" "$run_prefix"
     NX_BATCH_COMMIT=1 WORK_NX_ROOT="$source_dir" PUBLISH_FAMILY="$PUBLISH_FAMILY" \
       SOURCE_LABEL="$SERVICE_LABEL" SOURCE_IMAGE_GLOB="$(basename "$source")" \
       MIN_FILE_AGE_SECONDS=0 STABILITY_SLEEP_SECONDS=0 "$PUBLISHER"
-    for product in visibility radar supercooled; do
-      manifest="$NX_BATCH_DIR/$product/production_manifest.json"
-      [[ -s "$manifest" ]] || continue
-      receipt="$source_dir/$product/.published-sha256"
-      sha256sum "$manifest" | cut -d' ' -f1 > "$receipt.tmp.$$"
-      mv "$receipt.tmp.$$" "$receipt"
-    done
+    confirm_diagnostics "$source_dir"
     rm -rf -- "$batch_root"
     trap - EXIT
     unset NX_BATCH_DIR
-  elif [[ "$PUBLISH_FAMILY" == "workxj_summary" ]]; then
-    "$IAPLACS_SCRIPT_DIR/publish_work_visibility.sh" --run "$run_prefix" --profile xinjiang
-    "$IAPLACS_SCRIPT_DIR/publish_yunnan_radar.sh" --profile xinjiang --run "$run_prefix"
   fi
 done
-printf '%s stage=publish service=%s elapsed_seconds=%s finished\n' \
+printf '%s stage=postprocess_total service=%s elapsed_seconds=%s finished\n' \
   "$(date '+%F %T')" "$SERVICE_LABEL" "$((SECONDS - publish_started))"

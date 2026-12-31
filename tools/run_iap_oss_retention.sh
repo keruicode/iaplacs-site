@@ -31,6 +31,11 @@ command -v flock >/dev/null 2>&1 || {
   exit 1
 }
 
+exec 6>"$HOME/.iaplacs-oss-transfer.lock"
+flock -x -w 1800 6 || {
+  echo "ERROR: timed out waiting for active OSS uploads" >&2
+  exit 75
+}
 exec 8>"$lock_file"
 flock -w 1800 8 || {
   echo "ERROR: timed out waiting for the server02 publish lock" >&2

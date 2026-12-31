@@ -107,7 +107,7 @@ wrf_time_count() {
 wrf_completed_successfully() {
   local rsl_file
   rsl_file="$(dirname "$1")/rsl.error.0000"
-  [[ -f "$rsl_file" ]] && tail -n 200 "$rsl_file" | grep -q 'SUCCESS COMPLETE WRF'
+  [[ -f "$rsl_file" ]] && tail -n 200 "$rsl_file" | grep 'SUCCESS COMPLETE WRF' >/dev/null
 }
 
 while IFS= read -r line; do
@@ -131,20 +131,7 @@ while IFS= read -r line; do
   fi
   sources+=("$source_path")
   [[ "${#sources[@]}" -ge "$count" ]] && break
-done < <(
-  if [[ "$REGION_MODE" == "ningxia" ]]; then
-    if [[ "$(basename "$WORK_NX_ROOT")" =~ ^[0-9]{10}$ ]]; then
-      find "$WORK_NX_ROOT/gfs/wrf" -maxdepth 1 -type f -name 'wrfout_d01_*' -print | sort -r
-    else
-      while IFS= read -r candidate_run; do
-        [[ "$(basename "$candidate_run")" < "2026091218" ]] && continue
-        find "$candidate_run/gfs/wrf" -maxdepth 1 -type f -name 'wrfout_d01_*' -print 2>/dev/null
-      done < <(find "$WORK_NX_ROOT" -mindepth 1 -maxdepth 1 -type d -name '20????????' -print | sort -r)
-    fi
-  else
-    find "$WORK_NX_ROOT" -maxdepth 4 -type f -name 'wrfout_d01_*' -printf '%p\n' | sort -r
-  fi
-)
+done < <(iaplacs_wrf_candidates "$WORK_NX_ROOT")
 
 if [[ "${#sources[@]}" -eq 0 ]]; then
   echo "ERROR: no stable $SERVICE_LABEL wrfout source found" >&2
@@ -254,6 +241,7 @@ render_source() {
     echo "ERROR: T13 is not available in $source_path" >&2
     return 1
   }
+  local parent_last_lead=$((time_count - 1))
   regional_source_path="$source_path"
   regional_domain="d01"
   if [[ "$AVIATION_ENABLED" == "1" && "$REGION_MODE" == "xinjiang" ]]; then
@@ -293,7 +281,7 @@ render_source() {
     WORK_NX_REGION_MODE="$REGION_MODE" \
     WORK_NX_REGIONAL_DOMAIN="$regional_domain" \
     RAIN_COMPONENT_MODE=total \
-    "$NCL_BIN" "$NCL_SCRIPT" </dev/null
+    IAPLACS_WRF_SOURCE="$regional_source_path" "$NCL_BIN" "$NCL_SCRIPT" </dev/null
 
   local panels=()
   mapfile -t panels < <(find "$panel_dir" -maxdepth 1 -type f -name '*_rain_hour_*_BJT.png' -print | sort)
@@ -316,7 +304,7 @@ render_source() {
     captioned_panels+=("$caption_dir/$(basename "$panel")")
   done
 
-  montage "${captioned_panels[@]}" -tile "$overview_grid" -geometry '100%x100%+2+2' -background white "$overview"
+  iaplacs_rain_montage "$overview" "$overview_grid" "${captioned_panels[@]}"
   add_overview_header "$overview" "$init_bjt"
   touch -r "$regional_source_path" "$overview"
 
@@ -330,7 +318,7 @@ render_source() {
       WORK_NX_NATIONAL_REGION_MODE="$NATIONAL_REGION_MODE" \
       RAIN_COMPONENT_MODE=frozen \
       RAIN_OUTPUT_AREA="$HAIL_OUTPUT_AREA" \
-      "$NCL_BIN" "$NATIONAL_NCL_SCRIPT" </dev/null
+      IAPLACS_WRF_SOURCE="$source_path" "$NCL_BIN" "$NATIONAL_NCL_SCRIPT" </dev/null
 
     local frozen_panels=() frozen_captioned_panels=()
     mapfile -t frozen_panels < <(find "$frozen_panel_dir" -maxdepth 1 -type f -name "*_${HAIL_OUTPUT_AREA}_rain_hour_*_BJT.png" -print | sort)
@@ -343,7 +331,7 @@ render_source() {
       caption_panel "$panel" "$frozen_caption_dir" 0
       frozen_captioned_panels+=("$frozen_caption_dir/$(basename "$panel")")
     done
-    montage "${frozen_captioned_panels[@]}" -tile "$overview_grid" -geometry '100%x100%+2+2' -background white "$frozen_overview"
+    iaplacs_rain_montage "$frozen_overview" "$overview_grid" "${frozen_captioned_panels[@]}"
     add_overview_header "$frozen_overview" "$init_bjt"
     touch -r "$source_path" "$frozen_overview"
   fi
@@ -352,7 +340,7 @@ render_source() {
     WORK_NX_NATIONAL_PNG_DIR="$national_panel_dir" \
     WORK_NX_NATIONAL_PROVINCE_SHP_FILE="$NINGXIA_PROVINCE_SHP_FILE" \
     WORK_NX_NATIONAL_REGION_MODE="$NATIONAL_REGION_MODE" \
-    "$NCL_BIN" "$NATIONAL_NCL_SCRIPT" </dev/null
+    IAPLACS_WRF_SOURCE="$source_path" "$NCL_BIN" "$NATIONAL_NCL_SCRIPT" </dev/null
   local national_panels=() national_captioned_panels=()
   mapfile -t national_panels < <(find "$national_panel_dir" -maxdepth 1 -type f -name '*_national_rain_hour_*_BJT.png' -print | sort)
   if (( ${#national_panels[@]} != panel_count )); then
@@ -364,7 +352,7 @@ render_source() {
     caption_panel "$panel" "$national_caption_dir" 0
     national_captioned_panels+=("$national_caption_dir/$(basename "$panel")")
   done
-  montage "${national_captioned_panels[@]}" -tile "$overview_grid" -geometry '100%x100%+2+2' -background white "$national_overview"
+  iaplacs_rain_montage "$national_overview" "$overview_grid" "${national_captioned_panels[@]}"
   add_overview_header "$national_overview" "$init_bjt"
   touch -r "$source_path" "$national_overview"
 
@@ -373,13 +361,14 @@ render_source() {
   rm -f "$run_dir"/Precip_accum_*h_WRF_"${SERVICE_FILE_TOKEN}"_T13_T*_InitUTC_"${run_date}"_"${run_hour}"_00*combined_overview_1x1_grid.*
   rm -f "$panel_dir"/*_national_accum_*.png
   for accum_hours in 12 24; do
+    (( parent_last_lead >= 12 + accum_hours )) || continue
     local accum_source accum_overview accum_name accum_start accum_end
     WORK_NX_WRF_DIR="$wrf_dir" \
       WORK_NX_NATIONAL_PNG_DIR="$panel_dir" \
       WORK_NX_NATIONAL_PROVINCE_SHP_FILE="$NINGXIA_PROVINCE_SHP_FILE" \
       WORK_NX_NATIONAL_REGION_MODE="$NATIONAL_REGION_MODE" \
       RAIN_ACCUM_HOURS="$accum_hours" \
-      "$NCL_BIN" "$NATIONAL_NCL_SCRIPT" </dev/null
+      IAPLACS_WRF_SOURCE="$source_path" "$NCL_BIN" "$NATIONAL_NCL_SCRIPT" </dev/null
     while IFS= read -r accum_source; do
       [[ -n "$accum_source" ]] || continue
       accum_name="$(basename "$accum_source")"
@@ -416,7 +405,7 @@ render_source() {
       aviation_args+=(--city-shp "$AVIATION_CITY_SHP_FILE")
     fi
     echo "Rendering $SERVICE_LABEL airport aviation products T13-T${last_lead} from $regional_domain"
-    "$AVIATION_PYTHON_BIN" "$AVIATION_RENDERER" "${aviation_args[@]}"
+    "$AVIATION_PYTHON_BIN" "$(iaplacs_aviation_renderer "$run_prefix" "$AVIATION_RENDERER")" "${aviation_args[@]}"
   fi
   echo "Rendered $overview"
 }

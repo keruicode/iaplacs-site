@@ -1,0 +1,11 @@
+MAILTO=""
+5 * * * * /other/project/check.sh
+# IAPLACS fast publication checks begin
+*/2 * * * * OLD/audit_iap_forecast_publication.sh --service ningxia
+*/2 * * * * OLD/audit_iap_forecast_publication.sh --service xinjiang
+*/2 * * * * OLD/audit_iap_forecast_publication.sh --service yunnan
+1-59/2 * * * * OLD/publish_workyn_yunnan_airports_if_new.sh
+# IAPLACS fast publication checks end
+# IAPLACS BJT06 early publication begin
+0,15,30,45 6,7 * * * OLD/publish_bjt06_partial_forecasts.sh
+# IAPLACS BJT06 early publication end

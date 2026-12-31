@@ -19,9 +19,7 @@ REMOTE_SITE_REPO="${REMOTE_SITE_REPO:-}"
 GITHUB_KEY="${GITHUB_KEY:-$HOME/.iaplacs/ssh-state/id_ed25519_iaplacs_github}"
 GIT_USER_NAME="${GIT_USER_NAME:-IAP-LACS Publisher}"
 GIT_USER_EMAIL="${GIT_USER_EMAIL:-publisher@iaplacs.xyz}"
-IAPLACS_ASSET_FORCE_UPLOAD="${IAPLACS_ASSET_FORCE_UPLOAD:-1}"
-IAPLACS_WEBP_FORCE="${IAPLACS_WEBP_FORCE:-1}"
-IAPLACS_PREVIEW_FORCE="${IAPLACS_PREVIEW_FORCE:-1}"
+IAPLACS_ASSET_FORCE_UPLOAD="${IAPLACS_ASSET_FORCE_UPLOAD:-0}"
 SEQUENCE_VALIDATOR="${SEQUENCE_VALIDATOR:-$IAPLACS_SCRIPT_DIR/validate_hourly_panel_sequence.py}"
 
 mkdir -p "$LOG_DIR"
@@ -90,48 +88,8 @@ if [[ -z "$PYTHON_BIN" ]]; then
   exit 127
 fi
 
-make_webp() {
-  local source="$1"
-  local output="${source%.png}.webp"
-  if [[ "${IAPLACS_WEBP_FORCE:-0}" != "1" && -f "$output" && ! "$source" -nt "$output" ]]; then
-    return
-  fi
-  "$PYTHON_BIN" - "$source" "$output" 6000 95 <<'PY'
-import sys
-from PIL import Image
-
-source, output, limit, quality = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
-with Image.open(source) as image:
-    image = image.convert("RGB")
-    image.thumbnail((limit, limit), Image.Resampling.LANCZOS)
-    image.save(output, "WEBP", quality=quality, method=6)
-PY
-  touch -r "$source" "$output"
-}
-
-make_preview_webp() {
-  local source="$1"
-  local output="${source%.png}.preview.webp"
-  if [[ "${IAPLACS_PREVIEW_FORCE:-0}" != "1" && -f "$output" && ! "$source" -nt "$output" ]]; then
-    return
-  fi
-  "$PYTHON_BIN" - "$source" "$output" 2400 85 <<'PY'
-import sys
-from PIL import Image
-
-source, output, limit, quality = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
-with Image.open(source) as image:
-    image = image.convert("RGB")
-    image.thumbnail((limit, limit), Image.Resampling.LANCZOS)
-    image.save(output, "WEBP", quality=quality, method=6)
-PY
-  if [[ "${IAPLACS_PREVIEW_FORCE:-0}" == "1" ]]; then
-    touch "$output"
-  else
-    touch -r "$source" "$output"
-  fi
-}
-
+source "$IAPLACS_SCRIPT_DIR/forecast_batch.sh"
+render_started=$SECONDS
 if [[ "$mode" == "--recent" ]]; then
   "$RENDERER" --recent "$count"
 elif [[ "$mode" == "--latest" ]]; then
@@ -146,6 +104,7 @@ elif [[ "$mode" == "--run" ]]; then
   mode="--output-run"
 fi
 
+echo "stage=render service=yunnan elapsed_seconds=$((SECONDS - render_started))"
 if [[ "$mode" == "--output-run" ]]; then
   mapfile -t sources < <(
     find "$OUTPUT_ROOT/$output_run" -maxdepth 1 -type f \
@@ -176,8 +135,8 @@ for source in "${sources[@]}"; do
     exit 1
   fi
 
-  make_webp "$source"
-  make_preview_webp "$source"
+  overviews=("$source")
+  panels=()
   base="$(basename "$source")"
   webp_base="${base%.png}.webp"
   preview_base="${base%.png}.preview.webp"
@@ -206,8 +165,7 @@ for source in "${sources[@]}"; do
     exit 1
   fi
   for national_source in "${national_sources[@]}"; do
-    make_webp "$national_source"
-    make_preview_webp "$national_source"
+    overviews+=("$national_source")
     asset_files+=("$national_source" "${national_source%.png}.webp" "${national_source%.png}.preview.webp")
   done
 
@@ -217,8 +175,7 @@ for source in "${sources[@]}"; do
       | sort
   )
   for frozen_source in "${frozen_sources[@]}"; do
-    make_webp "$frozen_source"
-    make_preview_webp "$frozen_source"
+    overviews+=("$frozen_source")
     asset_files+=("$frozen_source" "${frozen_source%.png}.webp" "${frozen_source%.png}.preview.webp")
   done
 
@@ -235,12 +192,12 @@ for source in "${sources[@]}"; do
       exit 1
     fi
     for hourly_panel_source in "${hourly_panel_sources[@]}"; do
-      make_webp "$hourly_panel_source"
+      panels+=("$hourly_panel_source")
       asset_files+=("${hourly_panel_source%.png}.webp")
     done
   done
 
-  for required in "$run_dir/$webp_base" "$run_dir/$preview_base" "$run_dir/manifest_fragment.json" "$run_dir/airport_precip_totals.json"; do
+  for required in "$run_dir/manifest_fragment.json" "$run_dir/airport_precip_totals.json"; do
     if [[ ! -f "$required" ]]; then
       echo "ERROR: missing required publish file: $required" >&2
       exit 1
@@ -253,39 +210,43 @@ for source in "${sources[@]}"; do
 
   while IFS= read -r accum_source; do
     [[ -n "$accum_source" ]] || continue
-    make_webp "$accum_source"
-    make_preview_webp "$accum_source"
+    overviews+=("$accum_source")
     asset_files+=("$accum_source" "${accum_source%.png}.webp" "${accum_source%.png}.preview.webp")
   done < <(find "$run_dir" -maxdepth 1 -type f -name 'Precip_accum_*h_WRF_YunnanAirports_T13_T*_InitUTC_*_combined_overview_1x1_grid.png' | sort)
 
+  "$PYTHON_BIN" "$IAPLACS_SCRIPT_DIR/prepare_forecast_webp.py" --preview \
+    --cache "$run_dir/.overview-webp.json" --renderer "$RENDERER" "${overviews[@]}"
+  "$PYTHON_BIN" "$IAPLACS_SCRIPT_DIR/prepare_forecast_webp.py" --kind airport-panel \
+    --cache "$run_dir/.hourly-webp.json" --renderer "$RENDERER" "${panels[@]}"
   echo "Publishing Yunnan airport regional overview: $source"
-  ssh "$GITHUB_HOST" "mkdir -p ~/incoming/airport_yunnan_${run_prefix}"
   # Stage the exact current publication set before synchronizing it.  Directly
   # rsyncing an argument list only adds files on the remote side, which leaves
   # obsolete overview grids behind when a short forecast changes its layout.
-  publish_stage="$(mktemp -d "$run_dir/.publish-stage.XXXXXX")"
+  batch_root="$(mktemp -d "$run_dir/.publish-stage.XXXXXX")"
+  trap 'rm -rf -- "$batch_root"' EXIT
+  export NX_BATCH_DIR="$batch_root/assets"
+  publish_stage="$NX_BATCH_DIR"
+  mkdir "$publish_stage"
   cp -p \
     "${asset_files[@]}" \
     "$run_dir/manifest_fragment.json" \
     "$run_dir/airport_precip_totals.json" \
     "$publish_stage/"
-  if [[ -d "$run_dir/aviation" ]]; then
-    while IFS= read -r aviation_source; do
-      make_webp "$aviation_source"
-    done < <(find "$run_dir/aviation" -type f -name '*.png' | sort)
-    rsync -a --delete "$run_dir/aviation/" "$publish_stage/aviation/"
-  fi
-  rsync -av --delete \
-    "$publish_stage/" \
-    "$GITHUB_HOST:~/incoming/airport_yunnan_${run_prefix}/"
-  rm -rf "$publish_stage"
+  bash "$IAPLACS_SCRIPT_DIR/publish_airport_aviation_to_oss.sh" \
+    --family airport_yunnan --run-prefix "$run_prefix" --aviation-dir "$run_dir/aviation"
+  stage_diagnostics yunnan "$run_prefix"
+  transfer_started=$SECONDS
+  ssh "$GITHUB_HOST" "mkdir -p ~/incoming/airport_yunnan_${run_prefix}"
+  rsync -ac --delete "$publish_stage/" "$GITHUB_HOST:~/incoming/airport_yunnan_${run_prefix}/"
+  echo "stage=transfer service=yunnan elapsed_seconds=$((SECONDS - transfer_started))"
 
   remote_env_cmd=$(
     printf 'RUN_PREFIX=%q GIT_URL=%q REMOTE_SITE_REPO=%q GITHUB_KEY=%q GIT_USER_NAME=%q GIT_USER_EMAIL=%q IAPLACS_ASSET_FORCE_UPLOAD=%q bash -s' \
       "$run_prefix" "$GIT_URL" "$REMOTE_SITE_REPO" "$GITHUB_KEY" "$GIT_USER_NAME" "$GIT_USER_EMAIL" "$IAPLACS_ASSET_FORCE_UPLOAD"
   )
 
-  ssh "$GITHUB_HOST" "$remote_env_cmd" <<'REMOTE'
+  source "$IAPLACS_SCRIPT_DIR/oss_rasters.sh"
+  iaplacs_remote_publish "$remote_env_cmd" <<'REMOTE'
 set -Eeuo pipefail
 
 unset LD_LIBRARY_PATH LIBRARY_PATH LD_PRELOAD
@@ -320,11 +281,10 @@ cleanup_remote_publish() {
     rm -f "$GIT_SSH_WRAPPER"
   fi
 }
-trap cleanup_remote_publish EXIT
-
 publish_oss_assets() {
   if [ "${IAPLACS_OSS_ENABLED:-0}" != "1" ]; then
-    return
+    echo 'ERROR: Yunnan batch requires OSS' >&2
+    exit 1
   fi
 
   : "${IAPLACS_OSS_BUCKET:?missing IAPLACS_OSS_BUCKET}"
@@ -334,8 +294,7 @@ publish_oss_assets() {
   local ossutil_bin="${IAPLACS_OSSUTIL_BIN:-$HOME/bin/ossutil}"
   local prefix="${IAPLACS_OSS_PREFIX:-}"
   local public_root="${IAPLACS_OSS_PUBLIC_BASE_URL%/}"
-  local object_acl="${IAPLACS_OSS_OBJECT_ACL:-public-read}"
-  local image relative key content_type first_relative first_url
+
 
   prefix="${prefix#/}"
   prefix="${prefix%/}"
@@ -350,44 +309,10 @@ publish_oss_assets() {
     export IAPLACS_ASSET_BASE_URL="${IAPLACS_ASSET_BASE_URL:-$public_root}"
   fi
 
-  first_relative=""
-  while IFS= read -r -d '' image; do
-    relative="${image#$SITE_REPO/}"
-    key="$relative"
-    if [ -n "$prefix" ]; then
-      key="$prefix/$relative"
-    fi
-    case "$image" in
-      *.webp) content_type="image/webp" ;;
-      *.png) content_type="image/png" ;;
-      *) continue ;;
-    esac
-    if [ "${IAPLACS_ASSET_FORCE_UPLOAD:-0}" = "1" ]; then
-      "$ossutil_bin" cp "$image" "oss://${IAPLACS_OSS_BUCKET}/$key" -f -e "$IAPLACS_OSS_ENDPOINT" \
-        --meta "Cache-Control:no-cache#Content-Type:$content_type" \
-        --acl "$object_acl"
-    else
-      "$ossutil_bin" cp "$image" "oss://${IAPLACS_OSS_BUCKET}/$key" -u -e "$IAPLACS_OSS_ENDPOINT" \
-        --meta "Cache-Control:no-cache#Content-Type:$content_type" \
-        --acl "$object_acl"
-    fi
-    if [ -z "$first_relative" ]; then
-      first_relative="$relative"
-    fi
-  done < <(find "$DEST" -type f \( -name '*.webp' -o -name '*.png' \) -print0)
-
-  if [ -z "$first_relative" ]; then
-    echo "ERROR: no Yunnan airport raster files found for OSS upload under $DEST" >&2
-    exit 1
-  fi
-  first_url="${IAPLACS_ASSET_BASE_URL%/}/$first_relative"
-  if ! curl -fsS --range 0-0 --max-time 30 -o /dev/null "$first_url"; then
-    echo "ERROR: uploaded OSS object is not publicly readable: $first_url" >&2
-    exit 1
-  fi
-  echo "Verified OSS image: $first_url"
+  iaplacs_upload_rasters "$INCOMING" "${DEST#"$SITE_REPO/"}"
 }
 
+publish_oss_assets
 if command -v flock >/dev/null 2>&1; then
   exec 8>"$HOME/.iaplacs-github-publish.lock"
   if ! flock -w 600 8; then
@@ -395,6 +320,7 @@ if command -v flock >/dev/null 2>&1; then
     exit 75
   fi
 fi
+trap cleanup_remote_publish EXIT
 
 if [ ! -f "$GITHUB_KEY" ]; then
   echo "ERROR: GitHub SSH key not found: $GITHUB_KEY" >&2
@@ -416,11 +342,18 @@ if [ ! -d "$SITE_REPO/.git" ]; then
 fi
 
 cd "$SITE_REPO"
+git_started=$SECONDS
 python3 tools/publication_checkout.py prepare
+echo "stage=git_prepare elapsed_seconds=$((SECONDS - git_started))"
 
 mkdir -p "$DEST"
-rsync -av --delete "$INCOMING/" "$DEST/"
-publish_oss_assets
+rsync -ac --delete --exclude='/visibility/' --exclude='/radar/' --exclude='/supercooled/' \
+  "$INCOMING/" "$DEST/"
+for product in visibility radar supercooled; do
+  [[ ! -s "$INCOMING/$product/production_manifest.json" ]] || \
+    rsync -ac --delete "$INCOMING/$product/" "$DEST/$product/"
+done
+catalog_started=$SECONDS
 
 PYTHON_BIN="$(command -v python3 || command -v python)"
 if [ "${IAPLACS_OSS_ENABLED:-0}" = "1" ]; then
@@ -433,19 +366,28 @@ if [ ! -f "$CATALOG_BUILDER" ]; then
   exit 1
 fi
 "$PYTHON_BIN" "$CATALOG_BUILDER"
+for product in visibility radar supercooled; do
+  manifest="$INCOMING/$product/production_manifest.json"
+  [[ ! -f "$manifest" ]] || "$PYTHON_BIN" tools/check_diagnostic_catalog.py \
+    --catalog data/current/forecast-runs.json --manifest "$manifest" --family airport_yunnan --run "$RUN_PREFIX"
+done
 
 git add data/current/manifest.json data/current/forecast-runs.json
 if git diff --cached --quiet; then
   echo "No Yunnan airport catalog changes to commit for $RUN_PREFIX"
   python3 tools/publication_checkout.py finish
+  echo "stage=catalog_push elapsed_seconds=$((SECONDS - catalog_started))"
   exit 0
 fi
 
 git -c user.name="$GIT_USER_NAME" -c user.email="$GIT_USER_EMAIL" commit -m "Update Yunnan airport forecast ${RUN_PREFIX}"
 python3 tools/publication_checkout.py finish
+echo "stage=catalog_push elapsed_seconds=$((SECONDS - catalog_started))"
 REMOTE
 
+  confirm_diagnostics "$run_dir"
+  rm -rf -- "$batch_root"
+  trap - EXIT
+  unset NX_BATCH_DIR
   echo "Published Yunnan airport prefix: $run_prefix"
-  "$IAPLACS_SCRIPT_DIR/publish_yunnan_radar.sh" --run "$run_prefix"
-  "$IAPLACS_SCRIPT_DIR/publish_work_visibility.sh" --run "$run_prefix" --profile yunnan
 done

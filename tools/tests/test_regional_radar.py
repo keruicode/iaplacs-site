@@ -5,13 +5,12 @@ from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
 
+import build_forecast_catalog as catalog
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
-from netCDF4 import Dataset
-
-import build_forecast_catalog as catalog
 import render_yunnan_radar as radar
+from netCDF4 import Dataset
 
 
 @pytest.mark.parametrize(
@@ -135,7 +134,9 @@ def test_frontend_and_auditor_enable_both_profiles():
     audit = (root / "tools/audit_iap_forecast_publication.sh").read_text()
     for profile in ("ningxia", "xinjiang"):
         assert f'"{profile}_radar"' in app
-        assert f"--profile {profile} --run" in audit
+        assert f"{profile})" in audit
+    assert 'args=(--profile "$SERVICE" --run "$run")' in audit
+    assert 'run_diagnostic "$IAPLACS_SCRIPT_DIR/publish_yunnan_radar.sh"' in audit
 
 
 def test_dual_domain_manifest(tmp_path, monkeypatch):
@@ -188,7 +189,7 @@ def test_dual_domain_manifest(tmp_path, monkeypatch):
     assert frames[1]["individual_frames"][0]["file"] == "wide/one.png"
 
 
-@pytest.mark.parametrize("profile", ["ningxia", "xinjiang"])
+@pytest.mark.parametrize("profile", ["ningxia", "xinjiang", "yunnan"])
 def test_montage_coordinate_and_title_spacing(tmp_path, monkeypatch, profile):
     extent = radar.RADAR_PROFILES[profile]["default_region"]
     lon, lat = np.meshgrid(
@@ -202,9 +203,10 @@ def test_montage_coordinate_and_title_spacing(tmp_path, monkeypatch, profile):
         fig.canvas.draw()
         renderer = fig.canvas.get_renderer()
         maps = fig.axes[:-1]
-        columns = 3 if profile == "xinjiang" else 4
+        columns = 4 if profile == "ningxia" else 3
         assert len(maps) == 12
         for index, axis in enumerate(maps):
+            assert len(axis.collections) == 1
             labels = [
                 label.get_window_extent(renderer) for label in axis.get_xticklabels()
             ]

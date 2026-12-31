@@ -25,17 +25,15 @@ def selector(tmp_path: Path):
         path.mkdir()
     for name in ("runtime_paths.sh", "publish_workyn_yunnan_airports_if_new.sh"):
         shutil.copy2(TOOLS / name, scripts / name)
-    executable(bin_dir / "flock", "raise SystemExit(0)")
-    executable(
-        bin_dir / "find",
-        "import sys\nfrom pathlib import Path\n"
-        "for path in Path(sys.argv[1]).rglob('wrfout_d01_*'): print(path)",
+    (scripts / "plot_scheduler.sh").write_text(
+        "iaplacs_plot_entry() { :; }\n", encoding="utf-8"
     )
+    executable(bin_dir / "flock", "raise SystemExit(0)")
     executable(
         bin_dir / "stat",
         "import sys\nfrom pathlib import Path\n"
         "path = Path(sys.argv[-1])\n"
-        "print(path.with_suffix('.bytes').read_text() if sys.argv[2] == '%s' else '100')",
+        "print('100', path.with_suffix('.bytes').read_text())",
     )
     executable(
         bin_dir / "ncdump",
@@ -86,6 +84,8 @@ def test_select_completed_run(selector, complete, count, size, expected):
     scripts, root, env = selector
     add_run(root, "25", True, 37, 30_000_000_000)
     add_run(root, "26", complete, count, size)
+    # A renamed backup should never even reach stat or ncdump.
+    (root / "2026092600/gfs/wrf/wrfout_d01_2026-09-26_00:00:00_bak").touch()
     result = subprocess.run(
         [
             "bash",

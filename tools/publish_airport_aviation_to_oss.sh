@@ -32,10 +32,12 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-[[ "$family:$asset_subdir" == "workxj_summary:aviation" || "$family:$asset_subdir" == "worknx_summary:visibility" || "$family:$asset_subdir" == "airport_yunnan:visibility" || "$family:$asset_subdir" == "workxj_summary:visibility" || "$family:$asset_subdir" == "airport_yunnan:radar" || "$family:$asset_subdir" == "worknx_summary:radar" || "$family:$asset_subdir" == "workxj_summary:radar" || "$family:$asset_subdir" == "airport_yunnan:supercooled" || "$family:$asset_subdir" == "worknx_summary:supercooled" || "$family:$asset_subdir" == "workxj_summary:supercooled" ]] || {
-  echo "ERROR: unsupported diagnostic family/subdirectory: $family/$asset_subdir" >&2
-  exit 64
-}
+case "$family:$asset_subdir" in
+  workxj_summary:aviation|airport_yunnan:aviation) ;;
+  worknx_summary:*|airport_yunnan:*|workxj_summary:*)
+    [[ "$asset_subdir" != aviation ]] || exit 64 ;;
+  *) echo "ERROR: unsupported diagnostic family: $family" >&2; exit 64 ;;
+esac
 [[ "$run_prefix" =~ ^[0-9]{8}_[0-9]{2}$ ]] || {
   echo "ERROR: run prefix must use YYYYMMDD_HH" >&2
   exit 64
@@ -53,46 +55,47 @@ done
   exit 127
 }
 
-if [[ "${AVIATION_SKIP_WEBP_CONVERSION:-0}" != "1" ]]; then
-  conversion_started=$SECONDS
-  "$PYTHON_BIN" - "$aviation_dir" <<'PY'
-import os
-import sys
-from pathlib import Path
-from PIL import Image
-
-for source in sorted(Path(sys.argv[1]).rglob("*.png")):
-    output = source.with_suffix(".webp")
-    temporary = output.with_name(output.name + ".tmp")
-    with Image.open(source) as original:
-        image = original.convert("RGB")
-        try:
-            image.thumbnail((6000, 6000), Image.Resampling.LANCZOS)
-            image.save(temporary, "WEBP", quality=95, method=6)
-        finally:
-            image.close()
-    stat = source.stat()
-    os.utime(temporary, ns=(stat.st_atime_ns, stat.st_mtime_ns))
-    temporary.replace(output)
-PY
-  echo "WebP conversion seconds=$((SECONDS - conversion_started))"
+# For airport hourly maps the original PNG is typically smaller than WebP.
+# Keep every timestep, including the unmodified downloadable original.
+rsync_filters=(--exclude='.*')
+png_only=0
+if [[ "$asset_subdir" == aviation && "${IAPLACS_AIRPORT_HOURLY_PNG_ONLY:-1}" == 1 ]]; then
+  png_only=1
+  rsync_filters+=(--exclude='/hourly_*/*.webp')
 fi
-
-png_count="$(find "$aviation_dir" -type f -name '*.png' | wc -l | tr -d ' ')"
-webp_count="$(find "$aviation_dir" -type f -name '*.webp' | wc -l | tr -d ' ')"
-[[ "$png_count" -gt 0 && "$png_count" == "$webp_count" ]] || {
-  echo "ERROR: aviation PNG/WebP count mismatch: png=$png_count webp=$webp_count" >&2
-  exit 1
-}
-
+rsync_filters+=(--include='*/' --include='*.png' --include='*.webp' --include='*.json' --exclude='*')
+images=()
+originals=0
+while IFS= read -r -d '' image; do
+  if (( png_only )) && [[ "${image#"$aviation_dir/"}" == hourly_*/*.png ]]; then
+    ((originals += 1))
+  else
+    images+=("$image")
+  fi
+done < <(find "$aviation_dir" -type f -name '*.png' -print0)
+(( ${#images[@]} )) || { echo "ERROR: no $asset_subdir maps" >&2; exit 1; }
+if [[ "${AVIATION_SKIP_WEBP_CONVERSION:-0}" != 1 ]]; then
+  "$PYTHON_BIN" "$IAPLACS_SCRIPT_DIR/prepare_forecast_webp.py" \
+    --cache "${aviation_dir%/*}/.webp-$asset_subdir.json" \
+    --renderer "$aviation_dir/production_manifest.json" "${images[@]}"
+fi
+for image in "${images[@]}"; do
+  [[ -s "${image%.png}.webp" ]] || { echo "ERROR: missing WebP for $image" >&2; exit 1; }
+done
+echo "Prepared $asset_subdir: previews=${#images[@]} png_only_hourly=$originals"
 incoming="${asset_subdir}_${family}_${run_prefix}"
 if [[ -n "${NX_BATCH_DIR:-}" ]]; then
-	rsync -a --exclude='.*' --include='*/' --include='*.png' --include='*.webp' --include='*.json' --exclude='*' "$aviation_dir/" "${NX_BATCH_DIR%/*}/$asset_subdir.tmp/"
-	mv "${NX_BATCH_DIR%/*}/$asset_subdir.tmp" "$NX_BATCH_DIR/$asset_subdir"
-	exit 0
+  temp_dir="$(mktemp -d "${NX_BATCH_DIR%/*}/.$asset_subdir.XXXXXXXX")"
+  trap 'rm -rf -- "$temp_dir"' EXIT
+  rsync -a "${rsync_filters[@]}" "$aviation_dir/" "$temp_dir/"
+  mv -T "$temp_dir" "$NX_BATCH_DIR/$asset_subdir"
+  trap - EXIT
+  exit 0
 fi
-ssh "$GITHUB_HOST" "rm -rf ~/incoming/$incoming && mkdir -p ~/incoming/$incoming"
-rsync -av --delete "$aviation_dir/" "$GITHUB_HOST:~/incoming/$incoming/"
+transfer_started=$SECONDS
+ssh "$GITHUB_HOST" "mkdir -p ~/incoming/$incoming"
+rsync -ac --delete-excluded "${rsync_filters[@]}" "$aviation_dir/" "$GITHUB_HOST:~/incoming/$incoming/"
+echo "stage=transfer product=$asset_subdir elapsed_seconds=$((SECONDS - transfer_started))"
 
 remote_env_cmd=$(
   printf 'FAMILY=%q RUN_PREFIX=%q INCOMING_NAME=%q GIT_URL=%q REMOTE_SITE_REPO=%q GITHUB_KEY=%q GIT_USER_NAME=%q GIT_USER_EMAIL=%q ASSET_SUBDIR=%q bash -s' \
@@ -100,7 +103,8 @@ remote_env_cmd=$(
     "$GITHUB_KEY" "$GIT_USER_NAME" "$GIT_USER_EMAIL" "$asset_subdir"
 )
 
-ssh "$GITHUB_HOST" "$remote_env_cmd" <<'REMOTE'
+source "$IAPLACS_SCRIPT_DIR/oss_rasters.sh"
+iaplacs_remote_publish "$remote_env_cmd" <<'REMOTE'
 set -Eeuo pipefail
 
 unset LD_LIBRARY_PATH LIBRARY_PATH LD_PRELOAD
@@ -144,12 +148,13 @@ cleanup() {
   rm -rf -- "$INCOMING" "$AVIATION_DEST"
   [[ -z "${GIT_SSH_WRAPPER:-}" ]] || rm -f -- "$GIT_SSH_WRAPPER"
 }
-trap cleanup EXIT
+iaplacs_upload_rasters "$INCOMING" "${AVIATION_DEST#"$SITE_REPO/"}"
 
 if command -v flock >/dev/null 2>&1; then
   exec 8>"$HOME/.iaplacs-github-publish.lock"
   flock -w 600 8 || { echo "ERROR: timed out waiting for publish lock" >&2; exit 75; }
 fi
+trap cleanup EXIT
 [[ -f "$GITHUB_KEY" ]] || { echo "ERROR: GitHub key not found: $GITHUB_KEY" >&2; exit 1; }
 [[ -x "$OSSUTIL_BIN" ]] || { echo "ERROR: ossutil not found: $OSSUTIL_BIN" >&2; exit 1; }
 
@@ -167,53 +172,13 @@ if [[ ! -d "$SITE_REPO/.git" ]]; then
   git clone "$GIT_URL" "$SITE_REPO"
 fi
 cd "$SITE_REPO"
+git_started=$SECONDS
 python3 tools/publication_checkout.py prepare
+echo "stage=git_prepare elapsed_seconds=$((SECONDS - git_started))"
 mkdir -p "$DEST"
-rsync -av --delete "$INCOMING/" "$AVIATION_DEST/"
+rsync -ac --delete "$INCOMING/" "$AVIATION_DEST/"
 
-upload_started=$SECONDS
-first_relative=""
-if [[ "$ASSET_SUBDIR" == supercooled ]]; then
-  relative="${AVIATION_DEST#$SITE_REPO/}"
-  key="$relative"
-  [[ -z "$PREFIX" ]] || key="$PREFIX/$relative"
-  # Two sequential batches preserve MIME types and paths, without extra workers.
-  for extension in png webp; do
-    GOMAXPROCS=1 "$OSSUTIL_BIN" cp "$AVIATION_DEST/" \
-      "oss://${IAPLACS_OSS_BUCKET}/$key/" -r -f -j 1 --parallel 1 \
-      --exclude '*' --include "*.$extension" --disable-ignore-error \
-      --disable-dir-object -e "$IAPLACS_OSS_ENDPOINT" \
-      --meta "Cache-Control:no-cache#Content-Type:image/$extension" \
-      --acl "${IAPLACS_OSS_OBJECT_ACL:-public-read}"
-  done
-  while IFS= read -r -d '' image; do
-    first_relative="${image#$SITE_REPO/}"
-    break
-  done < <(find "$AVIATION_DEST" -type f -name '*.png' -print0)
-else
-while IFS= read -r -d '' image; do
-  relative="${image#$SITE_REPO/}"
-  key="$relative"
-  [[ -z "$PREFIX" ]] || key="$PREFIX/$relative"
-  case "$image" in
-    *.webp) content_type="image/webp" ;;
-    *.png) content_type="image/png" ;;
-    *) continue ;;
-  esac
-  "$OSSUTIL_BIN" cp "$image" "oss://${IAPLACS_OSS_BUCKET}/$key" -f \
-    -e "$IAPLACS_OSS_ENDPOINT" \
-    --meta "Cache-Control:no-cache#Content-Type:$content_type" \
-    --acl "${IAPLACS_OSS_OBJECT_ACL:-public-read}"
-  [[ -n "$first_relative" ]] || first_relative="$relative"
-done < <(find "$AVIATION_DEST" -type f \( -name '*.webp' -o -name '*.png' \) -print0)
-fi
-echo "OSS upload seconds=$((SECONDS - upload_started))"
-
-[[ -n "$first_relative" ]] || { echo "ERROR: no aviation rasters to upload" >&2; exit 1; }
-first_url="${IAPLACS_ASSET_BASE_URL%/}/$first_relative"
-curl -fsS --range 0-0 --max-time 30 -o /dev/null "$first_url"
-echo "Verified OSS aviation image: $first_url"
-
+catalog_started=$SECONDS
 PYTHON_BIN="$(command -v python3 || command -v python)"
 "$PYTHON_BIN" "$SITE_REPO/tools/build_forecast_catalog.py"
 if [[ "$ASSET_SUBDIR" == visibility || "$ASSET_SUBDIR" == radar || "$ASSET_SUBDIR" == supercooled ]]; then
@@ -226,11 +191,13 @@ git add data/current/forecast-runs.json
 if git diff --cached --quiet; then
   echo "No aviation catalog changes for $FAMILY $RUN_PREFIX"
   python3 tools/publication_checkout.py finish
+echo "stage=catalog_push elapsed_seconds=$((SECONDS - catalog_started))"
   exit 0
 fi
 git -c user.name="$GIT_USER_NAME" -c user.email="$GIT_USER_EMAIL" \
   commit -m "Update ${FAMILY} ${ASSET_SUBDIR} ${RUN_PREFIX}"
 python3 tools/publication_checkout.py finish
+echo "stage=catalog_push elapsed_seconds=$((SECONDS - catalog_started))"
 REMOTE
 
 echo "Published airport aviation products for $family $run_prefix"

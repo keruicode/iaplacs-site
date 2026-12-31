@@ -13,6 +13,11 @@ from datetime import UTC, datetime, timedelta, timezone
 from itertools import pairwise
 from pathlib import Path
 
+from plot_runtime import require_plot_allocation
+
+if __name__ == "__main__":
+    require_plot_allocation()
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -170,6 +175,77 @@ def map_ticks(lower: float, upper: float) -> np.ndarray:
     return np.arange(math.ceil(lower / step) * step, upper + step * 1e-8, step)
 
 
+def montage_grid(
+    count: int, ratio: float, profile: str, initialization: str
+) -> tuple[Figure, np.ndarray, Axes]:
+    """Keep space for longitude labels and the next title independent of map aspect."""
+    cols = 3 if count == 12 and profile != "ningxia" else min(4, count)
+    rows = math.ceil(count / cols)
+    # Short runs still need a readable vertical color scale.
+    panel_width = min(8, max(3.9, 4.6 / (rows * ratio)))
+    panel_height = panel_width * ratio
+    width = cols * panel_width + (cols - 1) * 1.02 + 2.4
+    height = rows * panel_height + (rows - 1) * 0.74 + 1.3
+    fig, axes = plt.subplots(rows, cols, figsize=(width, height), squeeze=False)
+    fig.subplots_adjust(
+        left=0.9 / width,
+        right=1 - 1.5 / width,
+        bottom=0.45 / height,
+        top=1 - 0.85 / height,
+        wspace=1.02 / panel_width,
+        hspace=0.74 / panel_height,
+    )
+    fig.suptitle(
+        f"Forecast Initialization: {initialization}",
+        fontsize=min(24, width * 2),
+        weight="bold",
+        y=1 - 0.06 / height,
+    )
+    for axis in axes.flat[count:]:
+        axis.set_visible(False)
+    bar_height = min(0.88, max(0.7, 5 / height))
+    bar = fig.add_axes(
+        (1 - 1.14 / width, (1 - bar_height) / 2, 0.24 / width, bar_height)
+    )
+    return fig, axes.flat[:count], bar
+
+
+def set_map_ticks(
+    axis: Axes,
+    extent: tuple,
+    *,
+    xinjiang: bool = False,
+    omit_104_label: bool = False,
+) -> None:
+    """Keep tick positions within the actual grid, including edge coordinates."""
+    west, east, south, north = extent
+    xticks = map_ticks(west, east)
+    yticks = map_ticks(south, north)
+    if xinjiang:
+        if east - west >= 16:
+            xticks = np.arange(math.ceil(west / 8) * 8, east + 1e-8, 8)
+        if north - south >= 8:
+            yticks = np.arange(34 + math.ceil((south - 34) / 4) * 4, north + 1e-8, 4)
+    elif east - west > 35:
+        xticks = np.arange(math.ceil(west / 20) * 20, east + 1e-8, 20)
+        if north - south >= 20:
+            yticks = np.arange(math.ceil(south / 10) * 10, north + 1e-8, 10)
+    axis.set_xticks(
+        xticks, ["" if omit_104_label and x == 104 else f"{x:g}°E" for x in xticks]
+    )
+    axis.set_yticks(yticks, [f"{y:g}°N" for y in yticks])
+    labels = axis.get_xticklabels()
+    for label in labels:
+        label.set_ha("center")
+    if labels and np.isclose(xticks[0], west):
+        labels[0].set_ha("left")
+    if labels and np.isclose(xticks[-1], east):
+        labels[-1].set_ha("right")
+    axis.set_xlim(west, east)
+    axis.set_ylim(south, north)
+    axis.tick_params(width=3, length=8, pad=3)
+
+
 def draw_panel(
     axis: Axes,
     lon: np.ndarray,
@@ -206,34 +282,7 @@ def draw_panel(
                 axis.plot(
                     line[:, 0], line[:, 1], color="black", linewidth=1.1, zorder=6
                 )
-    xticks = map_ticks(extent[0], extent[1])
-    yticks = map_ticks(extent[2], extent[3])
-    if national:
-        xticks = np.arange(math.ceil(extent[0] / 20) * 20, extent[1] + 0.01, 20)
-        yticks = np.arange(math.ceil(extent[2] / 10) * 10, extent[3] + 0.01, 10)
-    if xinjiang_ticks and extent[1] - extent[0] >= 16:
-        xticks = np.arange(
-            72 + math.ceil((extent[0] - 72) / 8) * 8, extent[1] + 0.01, 8
-        )
-    if xinjiang_ticks and extent[3] - extent[2] >= 8:
-        yticks = np.arange(
-            34 + math.ceil((extent[2] - 34) / 4) * 4, extent[3] + 0.01, 4
-        )
-    labels = axis.set_xticks(
-        xticks,
-        ["" if omit_104_label and x == 104 else f"{x:g}°E" for x in xticks],
-    )
-    axis.set_yticks(yticks, [f"{y:g}°N" for y in yticks])
-    if labels:
-        for label in axis.get_xticklabels():
-            label.set_horizontalalignment("center")
-        if np.isclose(xticks[0], extent[0]):
-            axis.get_xticklabels()[0].set_horizontalalignment("left")
-        if np.isclose(xticks[-1], extent[1]):
-            axis.get_xticklabels()[-1].set_horizontalalignment("right")
-    axis.set_xlim(extent[0], extent[1])
-    axis.set_ylim(extent[2], extent[3])
-    axis.tick_params(width=3, length=8, top=True, right=True, pad=3)
+    set_map_ticks(axis, extent, xinjiang=xinjiang_ticks, omit_104_label=omit_104_label)
     return artist
 
 
@@ -305,28 +354,10 @@ def save_maps(
                 "file": filename,
             }
         )
-    columns = min(4, len(fields))
-    rows = math.ceil(len(fields) / columns)
-    width = 4.7 * columns + 1.7
-    height = max(4, rows * (4.1 * ratio + 0.85) + 0.7)
-    figure, axes = plt.subplots(rows, columns, figsize=(width, height), squeeze=False)
-    figure.subplots_adjust(
-        left=0.055,
-        right=0.88,
-        bottom=0.05,
-        top=1 - 0.85 / height,
-        wspace=0.30,
-        hspace=0.32,
+    figure, axes, bar = montage_grid(
+        len(fields), ratio, area.split("_")[0], initialization
     )
-    figure.suptitle(
-        f"Forecast Initialization: {initialization}",
-        fontsize=min(22, width * 2),
-        y=1 - 0.08 / height,
-    )
-    for i, axis in enumerate(axes.flat):
-        if i >= len(fields):
-            axis.set_axis_off()
-            continue
+    for i, axis in enumerate(axes):
         artist = draw_panel(
             axis,
             lon,
@@ -339,10 +370,8 @@ def save_maps(
             airports=airports,
             xinjiang_ticks=area == "xinjiang",
         )
-        axis.set_title(f"{times[i]:%m-%d %H:%M} BJT", fontsize=16, pad=7)
-    add_colorbar(
-        figure, artist, figure.add_axes((0.9, 0.20, max(0.012, 0.16 / width), 0.60))
-    )
+        axis.set_title(f"{times[i]:%m-%d %H:%M} BJT", fontsize=18, pad=7, weight="bold")
+    add_colorbar(figure, artist, bar)
     name = f"visibility_{area}_montage.png"
     figure.savefig(output / name, dpi=dpi, bbox_inches="tight", pad_inches=0.05)
     plt.close(figure)

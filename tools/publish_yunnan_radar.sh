@@ -24,7 +24,7 @@ OUTPUT_ROOT="${RADAR_OUTPUT_ROOT:-$ROOT/$folder}"
 [[ "$run" =~ ^[0-9]{8}_[0-9]{2}$ ]] || exit 64
 [[ "$run" < "20261028_12" ]] && exit 0
 wrf_dir="$MODEL_ROOT/${run/_/}/gfs/wrf"
-if [[ ! -f "$wrf_dir/rsl.error.0000" ]] || ! tail -n 200 "$wrf_dir/rsl.error.0000" | grep -q 'SUCCESS COMPLETE WRF'; then
+if [[ ! -f "$wrf_dir/rsl.error.0000" ]] || ! tail -n 200 "$wrf_dir/rsl.error.0000" | grep 'SUCCESS COMPLETE WRF' >/dev/null; then
   echo "Radar $run: waiting for completed WRF output"
   exit 0
 fi
@@ -54,9 +54,13 @@ domain=d01
 output="$OUTPUT_ROOT/$run/radar"
 map_args=(--province-shp "$ROOT/SHP/省界_region.shp")
 [[ -z "$city" ]] || map_args+=(--city-shp "$city")
-"$PYTHON_BIN" "$IAPLACS_SCRIPT_DIR/render_yunnan_radar.py" \
+map_dir="$IAPLACS_SCRIPT_DIR"
+[[ "$run" > 20261231_17 && -d "$map_dir/maps" ]] && map_dir="$map_dir/maps"
+render_started=$SECONDS
+"$PYTHON_BIN" "$map_dir/render_yunnan_radar.py" \
   --input "$source_file" --output "$output" --domain "$domain" --profile "$profile" --if-needed --dual-domain \
   "${map_args[@]}"
+echo "stage=diagnostic_render service=$profile product=radar run=$run elapsed_seconds=$((SECONDS - render_started))"
 digest="$(sha256sum "$output/production_manifest.json" | awk '{print $1}')"
 receipt="$output/.published-sha256"
 if [[ -f "$receipt" && "$(<"$receipt")" == "$digest" ]]; then

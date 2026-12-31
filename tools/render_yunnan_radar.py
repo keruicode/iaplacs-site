@@ -12,6 +12,11 @@ import math
 from datetime import UTC, datetime
 from pathlib import Path
 
+from plot_runtime import require_plot_allocation
+
+if __name__ == "__main__":
+    require_plot_allocation()
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -21,8 +26,15 @@ from matplotlib.axes import Axes
 from matplotlib.collections import QuadMesh
 from matplotlib.colors import BoundaryNorm, ListedColormap
 from matplotlib.figure import Figure
+from native_radar_qc import QC_VERSION, dataset_ice_mask
 from netCDF4 import Dataset
-from render_work_visibility import atomic_json, is_current, map_ticks, select_indices
+from render_work_visibility import (
+    atomic_json,
+    is_current,
+    montage_grid,
+    select_indices,
+    set_map_ticks,
+)
 from render_yunnan_airport_aviation_preview import (
     BJT,
     REGION_PROFILES,
@@ -71,7 +83,9 @@ RADAR_PROFILES = {
 }
 
 
-def composite_reflectivity(raw: np.ndarray) -> tuple[np.ma.MaskedArray, dict]:
+def composite_reflectivity(
+    raw: np.ndarray, extra_invalid: np.ndarray | None = None
+) -> tuple[np.ma.MaskedArray, dict]:
     """Take valid-level DBZ maxima; mask columns only when no level is usable."""
     values = np.ma.asarray(raw, dtype=np.float64)
     if values.ndim != 3 or values.shape[0] < 1 or min(values.shape[1:]) < 3:
@@ -81,6 +95,10 @@ def composite_reflectivity(raw: np.ndarray) -> tuple[np.ma.MaskedArray, dict]:
     excessive = np.isfinite(data) & (data > MAX_DBZ)
     below_floor = np.isfinite(data) & (data < MIN_DBZ)
     invalid = missing | excessive | below_floor
+    if extra_invalid is not None:
+        if extra_invalid.shape != data.shape:
+            raise ValueError("Additional radar mask shape differs from DBZ")
+        invalid |= extra_invalid
     suspect = invalid.any(axis=0)
     boundary = np.zeros(suspect.shape, dtype=bool)
     boundary[[0, -1], :] = True
@@ -108,6 +126,7 @@ def source_signature(source: Path, args: argparse.Namespace) -> dict:
     stat = source.stat()
     files = [
         Path(__file__),
+        Path(__file__).with_name("native_radar_qc.py"),
         args.province_shp,
         args.city_shp,
         Path(__file__).with_name("render_yunnan_airport_aviation_preview.py"),
@@ -128,7 +147,7 @@ def source_signature(source: Path, args: argparse.Namespace) -> dict:
         "profile": getattr(args, "profile", "yunnan"),
         "area": getattr(args, "area", "regional"),
         "dpi": args.dpi,
-        "qc": "dbz_valid_level_max_v2",
+        "qc": "dbz_valid_level_max_v3_" + QC_VERSION,
     }
 
 
@@ -142,22 +161,12 @@ def draw_panel(
     cities: list,
     compact: bool = False,
     profile: str = "yunnan",
+    wide: bool = False,
 ) -> QuadMesh:
     palette = ListedColormap(RADAR_COLORS)
     palette.set_under("white")
     palette.set_over("#ad90f0")
     palette.set_bad(INVALID_COLOR)
-    # White is a display choice only; the QC mask remains in the manifest.
-    axis.pcolormesh(
-        lon,
-        lat,
-        np.ma.getmaskarray(field).astype(float),
-        cmap=ListedColormap(["white", INVALID_COLOR]),
-        vmin=0,
-        vmax=1,
-        shading="nearest",
-        rasterized=True,
-    )
     artist = axis.pcolormesh(
         lon,
         lat,
@@ -180,40 +189,8 @@ def draw_panel(
             else 0.12
         ),
     )
-    if compact and extent[1] - extent[0] > 35:
-        xticks = np.arange(math.ceil(extent[0] / 20) * 20, extent[1], 20)
-        yticks = np.arange(math.ceil(extent[2] / 10) * 10, extent[3], 10)
-        axis.set_xticks(xticks, [f"{value:g}°E" for value in xticks])
-        axis.set_yticks(yticks, [f"{value:g}°N" for value in yticks])
-        for label in axis.get_xticklabels():
-            label.set_horizontalalignment("center")
-        return artist
-    if profile != "yunnan":
-        xticks = map_ticks(extent[0], extent[1])
-        yticks = map_ticks(extent[2], extent[3])
-        if profile == "ningxia" and compact and extent[1] - extent[0] < 8:
-            xticks = np.arange(math.ceil(extent[0] / 2) * 2, extent[1], 2)
-        if profile == "xinjiang" and extent[1] - extent[0] >= 16:
-            xticks = np.arange(
-                72 + math.ceil((extent[0] - 72) / 8) * 8, extent[1] + 0.01, 8
-            )
-        if profile == "xinjiang" and extent[3] - extent[2] >= 8:
-            yticks = np.arange(
-                34 + math.ceil((extent[2] - 34) / 4) * 4, extent[3] + 0.01, 4
-            )
-        axis.set_xticks(xticks, [f"{value:g}°E" for value in xticks])
-        axis.set_yticks(yticks, [f"{value:g}°N" for value in yticks])
-        labels = axis.get_xticklabels()
-        if labels:
-            labels[0].set_horizontalalignment("left")
-            labels[-1].set_horizontalalignment("right")
-        return artist
-    spacing = 10 if extent[1] - extent[0] > 30 else (4 if compact else 2)
-    ticks = np.arange(math.ceil(extent[0] / spacing) * spacing, extent[1], spacing)
-    axis.set_xticks(ticks, [f"{value:g}°E" for value in ticks])
-    for label in axis.get_xticklabels():
-        label.set_horizontalalignment("center")
-    if compact:
+    set_map_ticks(axis, extent, xinjiang=profile == "xinjiang" and not wide)
+    if compact and profile == "yunnan" and not wide:
         axis.set_xticks(
             np.arange(math.ceil(extent[0] / 2) * 2, extent[1], 2), minor=True
         )
@@ -259,7 +236,7 @@ def save_maps(
         )
         axis = fig.add_subplot(grid[0, 0])
         artist = draw_panel(
-            axis, lon, lat, field, extent, province, cities, profile=profile
+            axis, lon, lat, field, extent, province, cities, profile=profile, wide=wide
         )
         axis.set_title(f"{moment:%m-%d %H:%M} BJT", fontsize=24, pad=10)
         colorbar(fig, artist, fig.add_subplot(grid[0, 1]))
@@ -274,43 +251,8 @@ def save_maps(
                 "file": name,
             }
         )
-    cols = 3 if profile == "xinjiang" and len(fields) == 12 else min(4, len(fields))
-    rows = math.ceil(len(fields) / cols)
-    width = 4.7 * cols + 1.2
-    panel_width = width * 0.84 / (cols + 0.28 * (cols - 1))
-    height = max(4, panel_width * ratio * (rows + 0.18 * (rows - 1)) / 0.89)
-    layout = {
-        "left": 0.06,
-        "right": 0.9,
-        "bottom": 0.05,
-        "top": 0.94,
-        "wspace": 0.28,
-        "hspace": 0.18,
-    }
-    title_y = 0.99
-    if profile != "yunnan" or wide:
-        # Reserve physical space for both longitude labels and the next row's title.
-        panel_height = panel_width * ratio
-        row_gap, top_margin, bottom_margin = 0.68, 0.8, 0.45
-        height = rows * panel_height + (rows - 1) * row_gap + top_margin + bottom_margin
-        layout.update(
-            bottom=bottom_margin / height,
-            top=1 - top_margin / height,
-            hspace=row_gap / panel_height,
-        )
-        title_y = 1 - 0.08 / height
-    fig, axes = plt.subplots(
-        rows,
-        cols,
-        squeeze=False,
-        figsize=(width, height),
-    )
-    fig.subplots_adjust(**layout)
-    fig.suptitle(f"Forecast Initialization: {initialization}", fontsize=24, y=title_y)
-    for i, axis in enumerate(axes.flat):
-        if i >= len(fields):
-            axis.set_axis_off()
-            continue
+    fig, axes, bar = montage_grid(len(fields), ratio, profile, initialization)
+    for i, axis in enumerate(axes):
         artist = draw_panel(
             axis,
             lon,
@@ -321,9 +263,10 @@ def save_maps(
             cities,
             compact=True,
             profile=profile,
+            wide=wide,
         )
-        axis.set_title(f"{times[i]:%m-%d %H:%M} BJT", fontsize=18, pad=8)
-    colorbar(fig, artist, fig.add_axes((0.92, 0.18, 0.012, 0.62)))
+        axis.set_title(f"{times[i]:%m-%d %H:%M} BJT", fontsize=18, pad=7, weight="bold")
+    colorbar(fig, artist, bar)
     name = f"{profile}_radar_montage.png"
     fig.savefig(output / name, dpi=dpi, bbox_inches="tight", pad_inches=0.05)
     plt.close(fig)
@@ -383,7 +326,13 @@ def render(args: argparse.Namespace) -> int:
             raw = np.ma.asarray(variable[index, :, :, :], dtype=float)
             if raw.shape[1:] != lat.shape:
                 raise ValueError("DBZ grid differs from coordinates")
-            composite, qc = composite_reflectivity(raw)
+            extra, edge_stats = None, {"ice_edge_status": "not_enabled_for_profile"}
+            if profile == "xinjiang":
+                extra, edge_stats = dataset_ice_mask(ds, index, raw.filled(np.nan))
+                if edge_stats["ice_edge_status"] == "fields_unavailable":
+                    LOG.warning("Ice-edge QC unavailable: %s", edge_stats)
+            composite, qc = composite_reflectivity(raw, extra)
+            qc.update(edge_stats)
             digest.update(raw.filled(np.nan).tobytes())
             fields.append(composite[crop])
             moment = times[index].astimezone(BJT)

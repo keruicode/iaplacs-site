@@ -7,6 +7,11 @@ import json
 import logging
 from pathlib import Path
 
+from plot_runtime import require_plot_allocation
+
+if __name__ == "__main__":
+    require_plot_allocation()
+
 from render_cloud_visibility_preview import main as render_cloud
 from render_work_visibility import atomic_json, build_parser, is_current
 from visibility_source import select_source

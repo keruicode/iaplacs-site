@@ -28,7 +28,7 @@ from matplotlib.collections import QuadMesh
 from matplotlib.colors import BoundaryNorm, ListedColormap
 from matplotlib.figure import Figure
 from netCDF4 import Dataset
-from render_work_visibility import map_ticks, select_indices
+from render_work_visibility import montage_grid, select_indices, set_map_ticks
 from render_yunnan_airport_aviation_preview import (
     BJT,
     REGION_PROFILES,
@@ -148,28 +148,12 @@ def draw_panel(
     )
     size = 16 if montage else 18
     decorate(ax, province, cities, extent, airports, tick_size=size, plane_scale=0.12)
-    for name, low, high, suffix in (
-        ("x", extent[0], extent[1], "E"),
-        ("y", extent[2], extent[3], "N"),
-    ):
-        ticks = map_ticks(low, high)
-        if record["profile"] == "xinjiang" and record["area"] == "regional":
-            origin, step = (72, 8) if name == "x" else (34, 4)
-            ticks = np.arange(
-                origin + math.ceil((low - origin) / step) * step, high + 0.001, step
-            )
-        getattr(ax, f"set_{name}ticks")(ticks)
-        getattr(ax, f"set_{name}ticklabels")(
-            [f"{v:g}°{suffix}" for v in ticks], fontsize=size, fontweight="bold"
-        )
-    labels = ax.get_xticklabels()
-    if labels:
-        if abs(ax.get_xticks()[0] - extent[0]) < 0.1:
-            labels[0].set_ha("left")
-        if abs(ax.get_xticks()[-1] - extent[1]) < 0.1:
-            labels[-1].set_ha("right")
-    ax.tick_params(width=3, length=8, pad=3)
-    ax.set_title(record["label"], fontsize=18 if montage else 22, pad=6)
+    set_map_ticks(
+        ax,
+        extent,
+        xinjiang=record["profile"] == "xinjiang" and record["area"] == "regional",
+    )
+    ax.set_title(record["label"], fontsize=18 if montage else 24, pad=7, weight="bold")
     return artist
 
 
@@ -187,9 +171,9 @@ def save_maps(
 ) -> dict:
     panels = []
     ratio = (extent[1] - extent[0]) / (extent[3] - extent[2])
+    (output / area).mkdir(exist_ok=True)
     for index, record in enumerate(records):
         name = f"{area}/{kind}_{index:03d}.png"
-        (output / area).mkdir(exist_ok=True)
         fig, ax = plt.subplots(figsize=(12, max(5, 10 / ratio + 0.8)))
         fig.subplots_adjust(left=0.09, right=0.84, bottom=0.1, top=0.9)
         artist = draw_panel(ax, record, kind, extent, province, cities, airports)
@@ -207,29 +191,16 @@ def save_maps(
                 "valid_label": record["label"],
             }
         )
-    cols = 3 if len(records) == 12 else min(4, len(records))
-    rows = math.ceil(len(records) / cols)
-    height = 5.0 / ratio + 0.65
-    fig, axes = plt.subplots(
-        rows, cols, figsize=(cols * 5.7 + 1.1, rows * height + 1), squeeze=False
+    fig, axes, cax = montage_grid(
+        len(records),
+        1 / ratio,
+        records[0]["profile"],
+        initial.astimezone(BJT).strftime("%Y-%m-%d %H:%M BJT"),
     )
-    fig.subplots_adjust(
-        left=0.045, right=0.915, bottom=0.04, top=0.93, wspace=0.2, hspace=0.27
-    )
-    for index, ax in enumerate(axes.flat):
-        if index >= len(records):
-            ax.set_visible(False)
-            continue
+    for ax, record in zip(axes, records, strict=True):
         artist = draw_panel(
-            ax, records[index], kind, extent, province, cities, airports, montage=True
+            ax, record, kind, extent, province, cities, airports, montage=True
         )
-    fig.suptitle(
-        initial.astimezone(BJT).strftime("Forecast Initialization: %Y-%m-%d %H:%M BJT"),
-        fontsize=24,
-        weight="bold",
-        y=0.98,
-    )
-    cax = fig.add_axes([0.945, 0.15, 0.016, 0.65])
     add_colorbar(fig, artist, cax)
     name = f"{area}/{kind}_montage.png"
     fig.savefig(output / name, dpi=400, bbox_inches="tight", pad_inches=0.08)
@@ -249,7 +220,7 @@ def add_colorbar(figure: Figure, artist: QuadMesh, axis: Axes) -> None:
         artist, cax=axis, ticks=LEVELS, extend="max", spacing="uniform"
     )
     bar.ax.tick_params(labelsize=16, width=2, length=5)
-    bar.set_label("g m$^{-2}$", fontsize=20, weight="bold")
+    bar.set_label("g/m²", fontsize=20, weight="bold")
     bar.outline.set_linewidth(2.5)
 
 

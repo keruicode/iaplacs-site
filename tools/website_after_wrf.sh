@@ -6,6 +6,7 @@ source "$IAPLACS_SCRIPT_DIR/plot_scheduler.sh"
 iaplacs_require_compute || exit 77
 root="$(iaplacs_runtime_root "$IAPLACS_SCRIPT_DIR")"
 [[ -f "$root/config/website-wrf-hook.enabled" ]] || exit 0
+iaplacs_log_queue_time
 path="${1:-}"
 if [[ "$path" =~ ^/data1/elpt_2022_00083/zhoubj/(WORK|WORK_yn|WORK_xj)/([0-9]{10})/gfs$ ]]; then
   family="${BASH_REMATCH[1]}"

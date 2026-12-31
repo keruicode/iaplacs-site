@@ -116,7 +116,8 @@ stage_dir="$(mktemp -d "${TMPDIR:-/tmp}/iaplacs-hourly-panels.XXXXXX")"
 trap 'rm -rf -- "$stage_dir"' EXIT
 
 convert_panels() {
-  local source_dir="$1" frame_id="$2" trim_whitespace="$3" count=0 source name start end output
+  local source_dir="$1" frame_id="$2" trim_whitespace="$3" count=0 source name start end output i kind=panel
+  local -a panels=() targets=()
   while IFS= read -r -d '' source; do
     name="$(basename "$source")"
     if [[ ! "$name" =~ _rain_hour_([0-9]{10})-([0-9]{10})_BJT\.png$ ]]; then
@@ -125,24 +126,18 @@ convert_panels() {
     start="${BASH_REMATCH[1]}"
     end="${BASH_REMATCH[2]}"
     output="$stage_dir/${run_prefix}_${frame_id}_rain_hour_${start}-${end}_BJT.webp"
-    "$PYTHON_BIN" - "$source" "$output" "$trim_whitespace" <<'PY'
-import sys
-from PIL import Image, ImageChops
-
-source, output, trim_whitespace = sys.argv[1:4]
-with Image.open(source) as image:
-    image = image.convert("RGB")
-    if trim_whitespace == "1":
-        background = Image.new("RGB", image.size, "white")
-        bounds = ImageChops.difference(image, background).getbbox()
-        if bounds:
-            image = image.crop(bounds)
-    image.save(output, "WEBP", quality=92, method=6)
-PY
-    touch -r "$source" "$output"
+    panels+=("$source")
+    targets+=("$output")
     count=$((count + 1))
   done < <(find "$source_dir" -maxdepth 1 -type f -name "$panel_glob" -print0 | sort -z)
   (( count > 0 )) || { echo "ERROR: no hourly panels found in $source_dir" >&2; exit 1; }
+  [[ "$trim_whitespace" == 0 ]] || kind=trim
+  "$PYTHON_BIN" "$IAPLACS_SCRIPT_DIR/prepare_forecast_webp.py" --kind "$kind" \
+    --renderer "$IAPLACS_SCRIPT_DIR/render_worknx_ningxia_overview.sh" \
+    --cache "$source_dir/.webp-$run_prefix.json" "${panels[@]}"
+  for ((i=0; i<count; i++)); do
+    cp -p "${panels[i]%.png}.webp" "${targets[i]}"
+  done
   echo "Prepared $count panel(s) for $frame_id"
 }
 
@@ -170,7 +165,8 @@ remote_env_cmd=$(
     "$family" "$run_prefix" "$incoming" "$GIT_URL" "$REMOTE_SITE_REPO" "$GITHUB_KEY" "$GIT_USER_NAME" "$GIT_USER_EMAIL"
 )
 
-ssh "$GITHUB_HOST" "$remote_env_cmd" <<'REMOTE'
+source "$IAPLACS_SCRIPT_DIR/oss_rasters.sh"
+iaplacs_remote_publish "$remote_env_cmd" <<'REMOTE'
 set -Eeuo pipefail
 
 unset LD_LIBRARY_PATH LIBRARY_PATH LD_PRELOAD
@@ -209,12 +205,13 @@ cleanup() {
   rmdir "$DEST" 2>/dev/null || true
   [[ -z "${GIT_SSH_WRAPPER:-}" ]] || rm -f -- "$GIT_SSH_WRAPPER"
 }
-trap cleanup EXIT
+iaplacs_upload_rasters "$INCOMING" "${DEST#"$SITE_REPO/"}" "public,max-age=604800"
 
 if command -v flock >/dev/null 2>&1; then
   exec 8>"$HOME/.iaplacs-github-publish.lock"
   flock -w 600 8 || { echo "ERROR: timed out waiting for publish lock" >&2; exit 75; }
 fi
+trap cleanup EXIT
 [[ -f "$GITHUB_KEY" ]] || { echo "ERROR: GitHub key not found: $GITHUB_KEY" >&2; exit 1; }
 [[ -x "$OSSUTIL_BIN" ]] || { echo "ERROR: ossutil not found: $OSSUTIL_BIN" >&2; exit 1; }
 
@@ -232,19 +229,13 @@ if [[ ! -d "$SITE_REPO/.git" ]]; then
   git clone "$GIT_URL" "$SITE_REPO"
 fi
 cd "$SITE_REPO"
+git_started=$SECONDS
 python3 tools/publication_checkout.py prepare
+echo "stage=git_prepare elapsed_seconds=$((SECONDS - git_started))"
 mkdir -p "$DEST"
-rsync -av "$INCOMING/" "$DEST/"
+rsync -ac "$INCOMING/" "$DEST/"
 
-while IFS= read -r -d '' image; do
-  relative="${image#$SITE_REPO/}"
-  key="$relative"
-  [[ -z "$PREFIX" ]] || key="$PREFIX/$relative"
-  "$OSSUTIL_BIN" cp "$image" "oss://${IAPLACS_OSS_BUCKET}/$key" -f -e "$IAPLACS_OSS_ENDPOINT" \
-    --meta 'Cache-Control:public,max-age=604800#Content-Type:image/webp' \
-    --acl "${IAPLACS_OSS_OBJECT_ACL:-public-read}"
-done < <(find "$DEST" -maxdepth 1 -type f -name "${RUN_PREFIX}_*_rain_hour_*_BJT.webp" -print0)
-
+catalog_started=$SECONDS
 PYTHON_BIN="$(command -v python3 || command -v python)"
 "$PYTHON_BIN" "$SITE_REPO/tools/attach_hourly_frames_to_catalog.py" \
   --catalog "$SITE_REPO/data/current/forecast-runs.json" \
@@ -256,11 +247,13 @@ git add data/current/forecast-runs.json
 if git diff --cached --quiet; then
   echo "No hourly catalog changes for $FAMILY $RUN_PREFIX"
   python3 tools/publication_checkout.py finish
+  echo "stage=catalog_push elapsed_seconds=$((SECONDS - catalog_started))"
   exit 0
 fi
 git -c user.name="$GIT_USER_NAME" -c user.email="$GIT_USER_EMAIL" \
   commit -m "Add hourly panels for ${FAMILY} ${RUN_PREFIX}"
 python3 tools/publication_checkout.py finish
+echo "stage=catalog_push elapsed_seconds=$((SECONDS - catalog_started))"
 REMOTE
 
 echo "Published hourly panels for $family $run_prefix"

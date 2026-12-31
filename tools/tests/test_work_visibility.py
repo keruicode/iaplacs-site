@@ -153,6 +153,13 @@ def shell_lock(tmp_path, monkeypatch):
         "except BlockingIOError: sys.exit(1)\n"
     )
     lock.chmod(0o755)
+    mock = Path(__file__).parent / "fixtures/plot_mock.sh"
+    for name in ("hostname", "squeue", "scontrol"):
+        command = directory / name
+        command.write_bytes(mock.read_bytes())
+        command.chmod(0o755)
+    monkeypatch.setenv("SLURM_JOB_ID", "12345")
+    monkeypatch.setenv("MOCK_NODE", "c001")
     monkeypatch.setenv("PATH", f"{directory}:{os.environ['PATH']}")
 
 

@@ -14,6 +14,11 @@ import logging
 import tempfile
 from pathlib import Path
 
+from plot_runtime import require_plot_allocation
+
+if __name__ == "__main__":
+    require_plot_allocation()
+
 import numpy as np
 from cloud_visibility_moments import (
     METHOD,

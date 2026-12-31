@@ -10,8 +10,9 @@ fi
 
 root="$(iaplacs_runtime_root "$IAPLACS_SCRIPT_DIR")"
 mkdir -p "$root/state/plot-cycle"
-# Also exclude concurrent manual compute allocations, not just cron submissions.
-exec 5>"$root/state/plot-cycle/run.lock"
+# A completed WRF hook already has its own allocation. It need not wait for
+# other regions; the audit and publisher still lock the selected service.
+exec 5>"$root/state/plot-cycle/run${selected_service:+-$selected_service}.lock"
 if flock -n 5; then
   :
 else
@@ -21,13 +22,20 @@ else
   exit "$status"
 fi
 failed=0
+deferred=0
+export PUBLISH_LOCK_WAIT_SECONDS=0
+AUDIT_CYCLE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/iaplacs-cycle.XXXXXXXX")"
+export AUDIT_CYCLE_DIR
+trap 'rm -rf -- "$AUDIT_CYCLE_DIR"' EXIT
 rotation="$root/state/plot-cycle/next-service"
 start=0
 [[ ! -f "$rotation" ]] || read -r start < "$rotation" || true
 [[ "$start" =~ ^[012]$ ]] || start=0
 # Advance before work: even a timed-out job must not starve later regions.
-printf '%s\n' "$(((start + 1) % 3))" > "$rotation.tmp.$$"
-mv "$rotation.tmp.$$" "$rotation"
+if [[ -z "$selected_service" ]]; then
+  printf '%s\n' "$(((start + 1) % 3))" > "$rotation.tmp.$$"
+  mv "$rotation.tmp.$$" "$rotation"
+fi
 run_stage() {
   local status started=$SECONDS
   printf '%s stage=start command=%s\n' "$(date '+%FT%T%z')" "$*"
@@ -38,7 +46,10 @@ run_stage() {
   set -e
   printf '%s stage=end exit=%s elapsed_seconds=%s command=%s\n' \
     "$(date '+%FT%T%z')" "$status" "$((SECONDS - started))" "$*"
-  if (( status != 0 )); then
+  if (( status == 75 )); then
+    printf 'DEFER: %s is busy or temporarily unavailable; retry next cycle\n' "$*"
+    deferred=1
+  elif (( status != 0 )); then
     printf 'WARNING: stage=%s exit=%s; continuing other services\n' "$1" "$status" >&2
     failed=1
   fi
@@ -50,7 +61,7 @@ slot=$(( $(date +%s) / 900 ))
 early_marker="$root/state/plot-cycle/early-slot"
 last_slot=''
 [[ ! -f "$early_marker" ]] || read -r last_slot < "$early_marker" || true
-if [[ "$hour" == 06 || "$hour" == 07 ]] && [[ "$last_slot" != "$slot" ]]; then
+if [[ -z "$selected_service" && ( "$hour" == 06 || "$hour" == 07 ) ]] && [[ "$last_slot" != "$slot" ]]; then
   if run_stage "$IAPLACS_SCRIPT_DIR/publish_bjt06_partial_forecasts.sh"; then
     printf '%s\n' "$slot" > "$early_marker.tmp.$$"
     mv "$early_marker.tmp.$$" "$early_marker"
@@ -58,20 +69,24 @@ if [[ "$hour" == 06 || "$hour" == 07 ]] && [[ "$last_slot" != "$slot" ]]; then
 fi
 
 services=(ningxia xinjiang yunnan)
-for offset in 0 1 2; do
-  service="${services[$(((start + offset) % 3))]}"
-  [[ -z "$selected_service" || "$selected_service" == "$service" ]] || continue
-  # Preserve nested-grid/source-signature checks without a separate cron process.
-  if [[ "$service" == yunnan ]]; then
-    run_stage "$IAPLACS_SCRIPT_DIR/publish_workyn_yunnan_airports_if_new.sh" || true
-  fi
-  OUTPUT_AUDIT_RUNS=1 MODEL_AUDIT_RUNS=1 run_stage \
-    "$IAPLACS_SCRIPT_DIR/audit_iap_forecast_publication.sh" --service "$service" || true
+# Check completed models across all regions before any costly catalog repair.
+# A busy or freshly published region is revisited using a fresh catalog next cycle.
+for phase in models latest; do
+  for offset in 0 1 2; do
+    service="${services[$(((start + offset) % 3))]}"
+    [[ -z "$selected_service" || "$selected_service" == "$service" ]] || continue
+    [[ ! -f "$AUDIT_CYCLE_DIR/$service.defer" ]] || continue
+    if ! AUDIT_PHASE="$phase" OUTPUT_AUDIT_RUNS=1 MODEL_AUDIT_RUNS=1 run_stage \
+      "$IAPLACS_SCRIPT_DIR/audit_iap_forecast_publication.sh" --service "$service"; then
+      : > "$AUDIT_CYCLE_DIR/$service.defer"
+    fi
+    [[ ! -f "$AUDIT_CYCLE_DIR/$service.defer" ]] || deferred=1
+  done
 done
 
 # Current charts in every service take priority over NC and historical repairs.
 if [[ -z "$selected_service" || "$selected_service" == ningxia ]] && \
-   [[ -f "$root/config/ningxia-downloads.enabled" ]]; then
+   [[ ! -f "$AUDIT_CYCLE_DIR/ningxia.defer" && -f "$root/config/ningxia-downloads.enabled" ]]; then
   run_stage "$IAPLACS_SCRIPT_DIR/publish_ningxia_downloads.sh" --recent 1 || true
 fi
 
@@ -86,11 +101,11 @@ if [[ -f "$history_state" ]]; then
 fi
 [[ "$previous_slot" =~ ^[0-9]+$ ]] || previous_slot="$history_slot"
 [[ "$history_service" =~ ^[012]$ ]] || history_service=0
-if [[ -z "$selected_service" ]] && (( failed == 0 && previous_slot != history_slot )); then
+if [[ -z "$selected_service" ]] && (( failed == 0 && deferred == 0 && previous_slot != history_slot )); then
   service="${services[$history_service]}"
-  OUTPUT_AUDIT_RUNS=5 MODEL_AUDIT_RUNS=8 run_stage \
+  AUDIT_PHASE=history OUTPUT_AUDIT_RUNS=5 MODEL_AUDIT_RUNS=8 run_stage \
     "$IAPLACS_SCRIPT_DIR/audit_iap_forecast_publication.sh" --service "$service" || true
-  if [[ "$service" == ningxia && -f "$root/config/ningxia-downloads.enabled" ]]; then
+  if [[ "$service" == ningxia && ! -f "$AUDIT_CYCLE_DIR/ningxia.defer" && -f "$root/config/ningxia-downloads.enabled" ]] && (( ! failed && ! deferred )); then
     run_stage "$IAPLACS_SCRIPT_DIR/publish_ningxia_downloads.sh" --recent 5 || true
   fi
   # Advance even after failure so one broken region cannot starve the others.

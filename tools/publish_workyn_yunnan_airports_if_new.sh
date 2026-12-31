@@ -80,49 +80,40 @@ wrf_time_count() {
 wrf_completed_successfully() {
   local rsl_file
   rsl_file="$(dirname "$1")/rsl.error.0000"
-  [[ -f "$rsl_file" ]] && tail -n 200 "$rsl_file" | grep -q 'SUCCESS COMPLETE WRF'
+  [[ -f "$rsl_file" ]] && tail -n 200 "$rsl_file" | grep 'SUCCESS COMPLETE WRF' >/dev/null
 }
 
+# Only inspect canonical outputs in dated runs. A renamed backup can be larger
+# or newer than the live file and must not trigger publication.
 while IFS= read -r source_path; do
-  source_epoch="$(stat -c '%Y' "$source_path")"
-  source_size="$(stat -c '%s' "$source_path")"
-  if (( source_size < MIN_WRFOUT_BYTES )); then
-    continue
-  fi
-  time_count="$(wrf_time_count "$source_path")"
+  wrf_completed_successfully "$source_path" || continue
+  run_dir="${source_path%/gfs/wrf/*}"
+  stamp="${run_dir##*/}"
+  read -r source_epoch source_size < <(stat -c '%Y %s' "$source_path") || continue
+  (( source_size >= MIN_WRFOUT_BYTES )) || continue
+  time_count="$(wrf_time_count "$source_path")" || continue
   [[ "$time_count" =~ ^[0-9]+$ ]] && (( time_count >= MIN_TIME_COUNT )) || continue
-  if ! wrf_completed_successfully "$source_path"; then
-    continue
-  fi
-  base="$(basename "$source_path")"
-  if [[ "$base" =~ wrfout_d01_([0-9]{4})-([0-9]{2})-([0-9]{2})_([0-9]{2}):[0-9]{2}:[0-9]{2} ]]; then
-    latest_prefix="${BASH_REMATCH[1]}${BASH_REMATCH[2]}${BASH_REMATCH[3]}_${BASH_REMATCH[4]}"
-    latest_source="$source_path"
-    latest_size="$source_size"
-    latest_epoch="$source_epoch"
-    latest_time_count="$time_count"
-    latest_complete=1
-    latest_regional_domain="d01"
-    latest_regional_size="$source_size"
-    latest_regional_epoch="$source_epoch"
-    latest_regional_time_count="$time_count"
-    nested_source="${source_path/wrfout_d01_/wrfout_d02_}"
-    if [[ -f "$nested_source" ]]; then
-      nested_time_count="$(wrf_time_count "$nested_source")"
-      if [[ "$nested_time_count" =~ ^[0-9]+$ ]] && (( nested_time_count >= MIN_TIME_COUNT )); then
-        latest_regional_domain="d02"
-        latest_regional_size="$(stat -c '%s' "$nested_source")"
-        latest_regional_epoch="$(stat -c '%Y' "$nested_source")"
-        latest_regional_time_count="$nested_time_count"
-      fi
+  latest_prefix="${stamp:0:8}_${stamp:8:2}"
+  latest_source="$source_path"
+  latest_size="$source_size"
+  latest_epoch="$source_epoch"
+  latest_time_count="$time_count"
+  latest_complete=1
+  latest_regional_domain="d01"
+  latest_regional_size="$source_size"
+  latest_regional_epoch="$source_epoch"
+  latest_regional_time_count="$time_count"
+  nested_source="${source_path/wrfout_d01_/wrfout_d02_}"
+  if [[ -f "$nested_source" ]]; then
+    nested_time_count="$(wrf_time_count "$nested_source")"
+    if [[ "$nested_time_count" =~ ^[0-9]+$ ]] && (( nested_time_count >= MIN_TIME_COUNT )); then
+      latest_regional_domain="d02"
+      read -r latest_regional_epoch latest_regional_size < <(stat -c '%Y %s' "$nested_source")
+      latest_regional_time_count="$nested_time_count"
     fi
-    break
   fi
-done < <(
-  find "$WORK_YN_ROOT" -maxdepth 4 -type f \
-    -name 'wrfout_d01_*' -printf '%p\n' \
-    | sort -r
-)
+  break
+done < <(iaplacs_wrf_candidates "$WORK_YN_ROOT")
 
 if [[ -z "$latest_prefix" ]]; then
   echo "No completed WORK_yn wrfout found."
@@ -149,5 +140,9 @@ fi
 # contain an older incomplete directory from before this guard was introduced;
 # --latest would sort by output mtime and could republish that stale product.
 "$PUBLISHER" --run "$latest_prefix"
-printf '%s\n' "$latest_signature" > "$LAST_PREFIX_FILE"
+printf '%s\n' "$latest_signature" > "$LAST_PREFIX_FILE.tmp.$$"
+mv "$LAST_PREFIX_FILE.tmp.$$" "$LAST_PREFIX_FILE"
+if [[ -n "${AUDIT_CYCLE_DIR:-}" ]]; then
+  : > "$AUDIT_CYCLE_DIR/yunnan.defer"
+fi
 echo "Recorded Yunnan airport source signature: $latest_signature"

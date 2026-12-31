@@ -22,6 +22,9 @@ NCDUMP_BIN="${NCDUMP_BIN:-/public/software/apps/conda/latest/bin/ncdump}"
 export PUBLISH_LOCK_WAIT_SECONDS="${PUBLISH_LOCK_WAIT_SECONDS:-0}"
 DRY_RUN=0
 SERVICE=all
+AUDIT_PHASE="${AUDIT_PHASE:-all}"
+case "$AUDIT_PHASE" in models|latest|history|all) ;; *) exit 64 ;; esac
+ACTION_BUSY=0
 MISSING_RENDER_REPAIRS=0
 ACTION_FAILURES=0
 ACTION_SUCCEEDED=0
@@ -109,6 +112,7 @@ log() {
 run_action() {
   local status attempt attempts=1 argument started
   ACTION_SUCCEEDED=0
+  (( ${ACTION_BUSY:-0} == 0 )) || return 0
   if (( DRY_RUN )); then
     log "DRY-RUN: $*"
     return 0
@@ -131,7 +135,8 @@ run_action() {
     fi
     log "ACTION finished exit=$status elapsed_seconds=$((SECONDS - started)): $*"
     if (( status == 75 )); then
-      log "BUSY: service publisher is already running; defer this action"
+      ACTION_BUSY=1
+      log "BUSY: publisher unavailable; defer remaining ${SERVICE:-service} actions"
       return 0
     fi
     if (( attempt < attempts )); then
@@ -146,27 +151,42 @@ run_action() {
   return 0
 }
 
+# Hold the same lock as the main publisher during standalone diagnostic checks.
+# Never take it around --run/--output-run: those publishers acquire it themselves.
+publisher_available() {
+  [[ ! -d "$OUTPUT_ROOT" ]] || flock -n 8 8>>"$OUTPUT_ROOT/.publish.lock"
+}
+
+run_diagnostic() {
+  (( ACTION_BUSY == 0 )) || return 0
+  if [[ ! -d "$OUTPUT_ROOT" ]] || (( DRY_RUN )); then
+    run_action "$@"
+    return
+  fi
+  {
+    if flock -n 8; then
+      run_action "$@"
+    else
+      log "BUSY: primary publisher active; defer remaining actions"
+      ACTION_SUCCEEDED=0
+      ACTION_BUSY=1
+    fi
+  } 8>>"$OUTPUT_ROOT/.publish.lock"
+}
+
 panel_windows() {
   local directory="$1" prefix="$2"
   [[ -d "$directory" ]] || return 0
-  find "$directory" -maxdepth 1 -type f -name "${prefix}*rain_hour_*_BJT.png" -printf '%f\n' \
-    | "$PYTHON_BIN" -c '
-import re, sys
-pattern = re.compile(r"_rain_hour_(\d{10})-(\d{10})_BJT\.png$")
-windows = set()
-for line in sys.stdin:
-    match = pattern.search(line.strip())
-    if match:
-        windows.add(match.groups())
-windows = sorted(windows)
-print(",".join("%s-%s" % window for window in windows))
-'
+  find "$directory" -maxdepth 1 -type f -name "${prefix}*rain_hour_*_BJT.png" -print \
+    | sed -nE 's/^.*_rain_hour_([0-9]{10}-[0-9]{10})_BJT\.png$/\1/p' \
+    | LC_ALL=C sort -u | paste -sd, -
 }
 
 window_count() {
   local windows="$1"
   [[ -n "$windows" ]] || { printf '0\n'; return; }
-  awk -F, '{ print NF }' <<<"$windows"
+  local commas="${windows//[^,]/}"
+  printf '%d\n' "$((${#commas} + 1))"
 }
 
 wrf_time_count() {
@@ -228,97 +248,86 @@ list_output_runs() {
 
 # IAP itself has no public DNS. Fetch the browser-facing catalog once through
 # server02; parsing it locally avoids many slow SSH logins in a single audit.
+index_catalog() {
+  # Index all three services once. Never evaluate catalog text as shell input.
+  "$PYTHON_BIN" -c '
+import json, re, sys
+services = json.load(sys.stdin)["services"]
+pattern = re.compile(r"_rain_hour_(\d{10}-\d{10})_BJT\.webp(?:\?|$)")
+def emit(*fields):
+    if any(not isinstance(f, str) or any(c in f for c in "\t\r\n") for f in fields):
+        raise ValueError("invalid catalog key")
+    print("\t".join(fields))
+
+for key in ("ningxia", "xinjiang", "airport"):
+    service = services.get(key, {})
+    for run in service.get("runs", []):
+        run_id = run["id"]
+        if run_id == service.get("latest_run"):
+            emit("latest", key, run_id)
+        for product in run.get("products", []):
+            frames = product.get("frames") or []
+            if frames:
+                emit("product", key, run_id, product["id"])
+            for frame in frames:
+                windows = set()
+                for item in frame.get("individual_frames") or []:
+                    match = pattern.search(item.get("file", ""))
+                    if match:
+                        windows.add(match.group(1))
+                if windows:
+                    emit("frame", key, run_id, frame["id"], ",".join(sorted(windows)))
+'
+}
+
 fetch_public_catalog() {
-  local cache_buster url
-  cache_buster="audit=$(date +%s)-$$"
-  url="${PUBLIC_CATALOG_URL}?${cache_buster}"
-  if command -v timeout >/dev/null 2>&1; then
-    timeout 90 ssh -o BatchMode=yes -o ConnectTimeout=30 "$GITHUB_HOST" \
-      "curl -fsS --max-time 45 '$url'" > "$AUDIT_CATALOG"
-  else
-    ssh -o BatchMode=yes -o ConnectTimeout=30 "$GITHUB_HOST" \
-      "curl -fsS --max-time 45 '$url'" > "$AUDIT_CATALOG"
+  local url cache="" started=$SECONDS
+  local -a request=(ssh -o BatchMode=yes -o ConnectTimeout=30)
+  if [[ -n "${AUDIT_CYCLE_DIR:-}" ]]; then
+    cache="$AUDIT_CYCLE_DIR/catalog.tsv"
+    if [[ -s "$cache" ]] && (( $(date +%s) - $(stat -c %Y "$cache") < 90 )); then
+      cp "$cache" "$AUDIT_CATALOG"
+      return
+    fi
   fi
-  "$PYTHON_BIN" -m json.tool "$AUDIT_CATALOG" >/dev/null
+  url="${PUBLIC_CATALOG_URL}?audit=$(date +%s)-$$"
+  if command -v timeout >/dev/null 2>&1; then request=(timeout 70 "${request[@]}"); fi
+  "${request[@]}" "$GITHUB_HOST" "curl -fsS --max-time 45 '$url'" \
+    | index_catalog > "$AUDIT_CATALOG" || return 1
+  [[ -s "$AUDIT_CATALOG" ]] || return 1
+  if [[ -n "$cache" ]]; then
+    cp "$AUDIT_CATALOG" "$cache.tmp" && mv "$cache.tmp" "$cache" || return 1
+  fi
+  log "stage=catalog_fetch elapsed_seconds=$((SECONDS - started))"
 }
 
 prioritize_latest_visibility() {
-  local service="$SERVICE" prefix="" run
-  [[ "$service" == yunnan ]] && { service=airport; prefix=airport_yunnan_; }
-  run="$("$PYTHON_BIN" - "$AUDIT_CATALOG" "$service" <<'PY'
-import json
-import sys
-with open(sys.argv[1]) as handle:
-    service = json.load(handle).get("services", {}).get(sys.argv[2], {})
-runs = service.get("runs", [])
-latest = service.get("latest_run")
-if any(run.get("id") == latest for run in runs):
-    print(latest)
-PY
-)" || return 1
-  run="${run#"$prefix"}"
+  local run
+  run="$(awk -F '\t' -v s="$PUBLIC_SERVICE" '$1 == "latest" && $2 == s {print $3}' "$AUDIT_CATALOG")" || return 1
+  run="${run#"$PUBLIC_PREFIX"}"
   [[ "$run" =~ ^[0-9]{8}_[0-9]{2}$ ]] || return 0
+  # A slow Pages deploy must not send the old run ahead of a new local run.
+  [[ -z "$LATEST_OUTPUT" || "$run" == "$LATEST_OUTPUT" ]] || return 0
   local arguments=(--profile "$SERVICE" --run "$run")
-  public_product_exists "$service" "$prefix$run" "${service}_visibility" || arguments+=(--ensure-public)
-  log "PRIORITY visibility $run before historical repair (independent product lock)"
-  run_action "$IAPLACS_SCRIPT_DIR/publish_work_visibility.sh" "${arguments[@]}"
-  if (( ACTION_SUCCEEDED )); then PRIORITY_VISIBILITY_RUN="$run"; fi
+  public_product_exists "$PUBLIC_SERVICE" "$PUBLIC_PREFIX$run" "${PUBLIC_SERVICE}_visibility" || arguments+=(--ensure-public)
+  run_diagnostic "$IAPLACS_SCRIPT_DIR/publish_work_visibility.sh" "${arguments[@]}"
+  # A failed render is retried next cycle, not twice in this audit.
+  PRIORITY_VISIBILITY_RUN="$run"
 }
 
 public_windows() {
-  local service="$1" run_id="$2" frame_id="$3"
-  "$PYTHON_BIN" - "$AUDIT_CATALOG" "$service" "$run_id" "$frame_id" <<'PY'
-from __future__ import print_function
-import json
-import re
-import sys
-
-catalog_path, service, run_id, frame_id = sys.argv[1:]
-with open(catalog_path, "r") as handle:
-    payload = json.load(handle)
-service_data = payload.get("services", {}).get(service, {})
-run = next((item for item in service_data.get("runs", []) if item.get("id") == run_id), None)
-if run is None:
-    raise SystemExit("run-not-found")
-target = None
-for product in run.get("products", []):
-    for frame in product.get("frames", []):
-        if frame.get("id") == frame_id:
-            target = frame
-            break
-if target is None:
-    raise SystemExit("frame-not-found")
-pattern = re.compile(r"_rain_hour_(\d{10})-(\d{10})_BJT\.webp(?:\?|$)")
-windows = []
-for item in target.get("individual_frames") or []:
-    match = pattern.search(item.get("file", ""))
-    if match:
-        windows.append(match.groups())
-print(",".join("%s-%s" % window for window in sorted(set(windows))))
-PY
+  awk -F '\t' -v s="$1" -v r="$2" -v f="$3" \
+    '$1=="frame" && $2==s && $3==r && $4==f {print $5; exit}' "$AUDIT_CATALOG"
 }
 
 public_product_exists() {
-  local service="$1" run_id="$2" product_id="$3"
-  "$PYTHON_BIN" - "$AUDIT_CATALOG" "$service" "$run_id" "$product_id" <<'PY'
-from __future__ import print_function
-import json
-import sys
-
-catalog_path, service, run_id, product_id = sys.argv[1:]
-with open(catalog_path, "r") as handle:
-    payload = json.load(handle)
-service_data = payload.get("services", {}).get(service, {})
-run = next((item for item in service_data.get("runs", []) if item.get("id") == run_id), None)
-if run is None:
-    raise SystemExit(1)
-if not any(item.get("id") == product_id and item.get("frames") for item in run.get("products", [])):
-    raise SystemExit(1)
-PY
+  awk -F '\t' -v s="$1" -v r="$2" -v p="$3" \
+    '$1=="product" && $2==s && $3==r && $4==p {found=1; exit} END {exit !found}' "$AUDIT_CATALOG"
 }
 
 xinjiang_aviation_is_current() {
-  local run="$1" output="$2" manifest="$output/aviation/production_manifest.json"
+  local run="$1" output="$2"
+  local manifest="$output/aviation/production_manifest.json"
   local source_domain profile end_lead airport_count expected_end run_directory nested nested_count
   [[ -f "$manifest" ]] || return 1
   read -r source_domain profile end_lead airport_count < <(
@@ -339,9 +348,8 @@ PY
   [[ "$profile" == "xinjiang" && "$airport_count" == "1" && "$end_lead" == "$expected_end" ]] || return 1
 
   run_directory="${run/_/}"
-  nested="$(find "/data1/elpt_2022_00083/zhoubj/WORK_xj/$run_directory/gfs/wrf" \
-    -maxdepth 1 -type f -name 'wrfout_d02_*' -print 2>/dev/null | sed -n '1p')"
-  if [[ -n "$nested" ]]; then
+  nested="$MODEL_ROOT/$run_directory/gfs/wrf/wrfout_d02_${run:0:4}-${run:4:2}-${run:6:2}_${run:9:2}:00:00"
+  if [[ -f "$nested" ]]; then
     nested_count="$(wrf_time_count "$nested")"
     if [[ "$nested_count" =~ ^[0-9]+$ ]] && (( nested_count >= 14 )); then
       [[ "$source_domain" == "d02" ]]
@@ -364,156 +372,75 @@ audit_supercooled_output() {
   [[ -r "$IAPLACS_SCRIPT_DIR/supercooled_settings.sh" ]] || return 0
   source "$IAPLACS_SCRIPT_DIR/supercooled_settings.sh"
   iaplacs_supercooled_enabled "$SCRIPT_DIR" "$run" || return 0
+  # A deliberately partial morning forecast cannot supply this product yet.
+  local rsl="$MODEL_ROOT/${run/_/}/gfs/wrf/rsl.error.0000"
+  [[ -s "$rsl" ]] && tail -n 200 "$rsl" | grep 'SUCCESS COMPLETE WRF' >/dev/null || return 0
   local args=(--profile "$profile" --run "$run")
   if ! public_product_exists "$service" "$public_run" "${service}_supercooled_cloud" ||
      ! public_product_exists "$service" "$public_run" "${service}_supercooled_rain"; then
     args+=(--ensure-public)
   fi
-  run_action bash "$IAPLACS_SCRIPT_DIR/publish_supercooled_water_path.sh" "${args[@]}"
+  run_diagnostic bash "$IAPLACS_SCRIPT_DIR/publish_supercooled_water_path.sh" "${args[@]}"
 }
 
-audit_ningxia_output() {
-  [[ "$(TZ=Asia/Shanghai date +%Y%m%d%H%M)" < "202609131130" ]] && return 0
-  local run="$1" output="$SCRIPT_DIR/worknx_ningxia_overview/$run"
-  # Older Ningxia products remain archived; never reinterpret their source as WORK.
-  [[ "$run" < "20260912_18" ]] && return 0
-  if [[ "$run" > "20261105_23" ]]; then
-    local radar_args=(--profile ningxia --run "$run")
-    public_product_exists ningxia "$run" ningxia_radar || radar_args+=(--ensure-public)
-    run_action "$IAPLACS_SCRIPT_DIR/publish_yunnan_radar.sh" "${radar_args[@]}"
+repair_exact_run() {
+  local run="$1" rsl="$MODEL_ROOT/${1/_/}/gfs/wrf/rsl.error.0000"
+  if [[ -f "$rsl" ]] && tail -n 200 "$rsl" | grep 'SUCCESS COMPLETE WRF' >/dev/null; then
+    log "$run rerender exact completed run"
+    run_action "$IAPLACS_SCRIPT_DIR/$PUBLISHER" --run "$run"
+  else
+    log "$run no completed model; preserve partial output"
   fi
-  if [[ "$run" > "20261027_17" && "$run" != "$PRIORITY_VISIBILITY_RUN" ]]; then
-    local visibility_args=(--run "$run")
-    public_product_exists ningxia "$run" ningxia_visibility || visibility_args+=(--ensure-public)
-    run_action "$IAPLACS_SCRIPT_DIR/publish_work_visibility.sh" "${visibility_args[@]}"
-  fi
-  local region national frozen public_region public_national public_frozen region_count national_count frozen_count
+}
+
+audit_output() {
+  local run="$1" output="$OUTPUT_ROOT/$1" public_run="$PUBLIC_PREFIX$1"
+  local region national frozen public_region public_national public_frozen="" counts aviation_public=1
+  [[ "$SERVICE" != ningxia || "$run" > 20260912_17 ]] || return 0
   region="$(panel_windows "$output/captioned_t13_t48" '')"
   national="$(panel_windows "$output/national_captioned_t13_t48" '')"
   frozen="$(panel_windows "$output/frozen_captioned_t13_t48" '')"
-  region_count="$(window_count "$region")"
-  national_count="$(window_count "$national")"
-  frozen_count="$(window_count "$frozen")"
-  if ! local_sequences_are_valid utc "$run" "$region" "$national"; then
-    log "NINGXIA $run local sequence invalid: region=$region_count national=$national_count; rerender latest run"
-    run_action "$IAPLACS_SCRIPT_DIR/publish_worknx_ningxia_to_github.sh" --latest
+  counts="region=$(window_count "$region") national=$(window_count "$national") hail=$(window_count "$frozen")"
+  if ! local_sequences_are_valid utc "$run" "$region" "$national" ||
+     [[ -n "$frozen" && "$frozen" != "$region" ]]; then
+    log "$run local sequence invalid: $counts"
+    repair_exact_run "$run"
     return
   fi
-  if [[ -n "$frozen" ]] && ! local_sequences_are_valid utc "$run" "$region" "$frozen"; then
-    log "NINGXIA $run hail-warning sequence invalid: region=$region_count frozen=$frozen_count; rerender latest run"
-    run_action "$IAPLACS_SCRIPT_DIR/publish_worknx_ningxia_to_github.sh" --latest
-    return
+  if [[ "$SERVICE" == xinjiang && "$run" == "$LATEST_OUTPUT" ]]; then
+    if ! xinjiang_aviation_is_current "$run" "$output"; then
+      log "$run aviation output missing or stale"
+      repair_exact_run "$run"
+      return
+    fi
+    if ! public_product_exists xinjiang "$run" xinjiang_airport_aviation_temperature ||
+       ! public_product_exists xinjiang "$run" xinjiang_airport_aviation_wind; then
+      aviation_public=0
+    fi
   fi
-  public_region="$(public_windows ningxia "$run" ningxia_region 2>/dev/null || true)"
-  public_national="$(public_windows ningxia "$run" worknx_national 2>/dev/null || true)"
-  public_frozen=""
+  public_region="$(public_windows "$PUBLIC_SERVICE" "$public_run" "${PUBLIC_SERVICE}_region")"
+  public_national="$(public_windows "$PUBLIC_SERVICE" "$public_run" "$WIDE_FRAME")"
   if [[ -n "$frozen" ]]; then
-    public_frozen="$(public_windows ningxia "$run" ningxia_hail_warning 2>/dev/null || true)"
+    public_frozen="$(public_windows "$PUBLIC_SERVICE" "$public_run" "${PUBLIC_SERVICE}_hail_warning")"
   fi
-  if [[ "$public_region" == "$region" && "$public_national" == "$national" && "$public_frozen" == "$frozen" ]]; then
-    log "NINGXIA $run verified: region=$region_count national=$national_count hail=$frozen_count first=${region%%,*}"
+  if [[ "$public_region" != "$region" || "$public_national" != "$national" ||
+        "$public_frozen" != "$frozen" || "$aviation_public" == 0 ]]; then
+    log "$run public sequence mismatch; republish $counts first=${region%%,*}"
+    run_action "$IAPLACS_SCRIPT_DIR/$PUBLISHER" --output-run "$run"
     return
   fi
-  log "NINGXIA $run public sequence mismatch; republish region=$region_count national=$national_count hail=$frozen_count first=${region%%,*}"
-  run_action "$IAPLACS_SCRIPT_DIR/publish_worknx_ningxia_to_github.sh" --output-run "$run"
-}
-
-audit_xinjiang_output() {
-  local run="$1" output="$SCRIPT_DIR/workxj_xinjiang_overview/$run"
-  if [[ "$run" > "20261105_23" ]]; then
-    local radar_args=(--profile xinjiang --run "$run")
-    public_product_exists xinjiang "$run" xinjiang_radar || radar_args+=(--ensure-public)
-    run_action "$IAPLACS_SCRIPT_DIR/publish_yunnan_radar.sh" "${radar_args[@]}"
+  log "$run verified: $counts first=${region%%,*}"
+  local args=(--profile "$SERVICE" --run "$run")
+  if [[ "$run" > "$VIS_AFTER" && "$run" != "$PRIORITY_VISIBILITY_RUN" ]]; then
+    local vis_args=("${args[@]}")
+    public_product_exists "$PUBLIC_SERVICE" "$public_run" "${PUBLIC_SERVICE}_visibility" || vis_args+=(--ensure-public)
+    run_diagnostic "$IAPLACS_SCRIPT_DIR/publish_work_visibility.sh" "${vis_args[@]}"
   fi
-  if [[ "$run" > "20261029_23" && "$run" != "$PRIORITY_VISIBILITY_RUN" ]]; then
-    local visibility_args=(--run "$run" --profile xinjiang)
-    public_product_exists xinjiang "$run" xinjiang_visibility || visibility_args+=(--ensure-public)
-    run_action "$IAPLACS_SCRIPT_DIR/publish_work_visibility.sh" "${visibility_args[@]}"
+  if [[ "$run" > "$RADAR_AFTER" ]]; then
+    public_product_exists "$PUBLIC_SERVICE" "$public_run" "${PUBLIC_SERVICE}_radar" || args+=(--ensure-public)
+    run_diagnostic "$IAPLACS_SCRIPT_DIR/publish_yunnan_radar.sh" "${args[@]}"
   fi
-  local region national frozen public_region public_national public_frozen region_count national_count frozen_count latest_run aviation_public=1
-  region="$(panel_windows "$output/captioned_t13_t48" '')"
-  national="$(panel_windows "$output/national_captioned_t13_t48" '')"
-  frozen="$(panel_windows "$output/frozen_captioned_t13_t48" '')"
-  region_count="$(window_count "$region")"
-  national_count="$(window_count "$national")"
-  frozen_count="$(window_count "$frozen")"
-  if ! local_sequences_are_valid utc "$run" "$region" "$national"; then
-    log "XINJIANG $run local sequence invalid: region=$region_count national=$national_count; rerender latest run"
-    run_action "$IAPLACS_SCRIPT_DIR/publish_workxj_xinjiang_to_github.sh" --latest
-    return
-  fi
-  if [[ -n "$frozen" ]] && ! local_sequences_are_valid utc "$run" "$region" "$frozen"; then
-    log "XINJIANG $run hail-warning sequence invalid: region=$region_count frozen=$frozen_count; rerender latest run"
-    run_action "$IAPLACS_SCRIPT_DIR/publish_workxj_xinjiang_to_github.sh" --latest
-    return
-  fi
-  latest_run="$(list_output_runs "$SCRIPT_DIR/workxj_xinjiang_overview" | sed -n '1p')"
-  if [[ "$run" == "$latest_run" ]] && ! xinjiang_aviation_is_current "$run" "$output"; then
-    log "XINJIANG $run aviation output missing or stale; rerender exact run"
-    run_action "$IAPLACS_SCRIPT_DIR/publish_workxj_xinjiang_to_github.sh" --run "$run"
-    return
-  fi
-  public_region="$(public_windows xinjiang "$run" xinjiang_region 2>/dev/null || true)"
-  public_national="$(public_windows xinjiang "$run" workxj_national 2>/dev/null || true)"
-  public_frozen=""
-  if [[ -n "$frozen" ]]; then
-    public_frozen="$(public_windows xinjiang "$run" xinjiang_hail_warning 2>/dev/null || true)"
-  fi
-  if [[ "$run" == "$latest_run" ]] && {
-    ! public_product_exists xinjiang "$run" xinjiang_airport_aviation_temperature \
-      || ! public_product_exists xinjiang "$run" xinjiang_airport_aviation_wind;
-  }; then
-    aviation_public=0
-  fi
-  if [[ "$public_region" == "$region" && "$public_national" == "$national" && "$public_frozen" == "$frozen" && "$aviation_public" == "1" ]]; then
-    log "XINJIANG $run verified: region=$region_count national=$national_count hail=$frozen_count first=${region%%,*}"
-    return
-  fi
-  log "XINJIANG $run public sequence mismatch; republish region=$region_count national=$national_count hail=$frozen_count first=${region%%,*}"
-  run_action "$IAPLACS_SCRIPT_DIR/publish_workxj_xinjiang_to_github.sh" --output-run "$run"
-}
-
-audit_yunnan_output() {
-  local run="$1" output="$SCRIPT_DIR/worknx_yunnan_airports_overview/$run"
-  if [[ "$run" > "20261029_23" && "$run" != "$PRIORITY_VISIBILITY_RUN" ]]; then
-    local visibility_args=(--run "$run" --profile yunnan)
-    public_product_exists airport "airport_yunnan_$run" airport_visibility || visibility_args+=(--ensure-public)
-    run_action "$IAPLACS_SCRIPT_DIR/publish_work_visibility.sh" "${visibility_args[@]}"
-  fi
-  if [[ "$run" > "20261028_11" ]]; then
-    local radar_args=(--run "$run")
-    public_product_exists airport "airport_yunnan_$run" airport_radar || radar_args+=(--ensure-public)
-    run_action "$IAPLACS_SCRIPT_DIR/publish_yunnan_radar.sh" "${radar_args[@]}"
-  fi
-  local region national frozen public_region public_national public_frozen region_count national_count frozen_count
-  region="$(panel_windows "$output/captioned_t13_t48" '')"
-  national="$(panel_windows "$output/national_captioned_t13_t48" '')"
-  frozen="$(panel_windows "$output/frozen_captioned_t13_t48" '')"
-  region_count="$(window_count "$region")"
-  national_count="$(window_count "$national")"
-  frozen_count="$(window_count "$frozen")"
-  if ! local_sequences_are_valid utc "$run" "$region" "$national"; then
-    log "YUNNAN $run local sequence invalid: region=$region_count national=$national_count; rerender latest run"
-    run_action "$IAPLACS_SCRIPT_DIR/publish_worknx_yunnan_airports_to_github.sh" --latest
-    return
-  fi
-  if [[ -n "$frozen" ]] && ! local_sequences_are_valid utc "$run" "$region" "$frozen"; then
-    log "YUNNAN $run hail-warning sequence invalid: region=$region_count frozen=$frozen_count; rerender latest run"
-    run_action "$IAPLACS_SCRIPT_DIR/publish_worknx_yunnan_airports_to_github.sh" --latest
-    return
-  fi
-  public_region="$(public_windows airport "airport_yunnan_$run" airport_region 2>/dev/null || true)"
-  public_national="$(public_windows airport "airport_yunnan_$run" airport_national 2>/dev/null || true)"
-  public_frozen=""
-  if [[ -n "$frozen" ]]; then
-    public_frozen="$(public_windows airport "airport_yunnan_$run" airport_hail_warning 2>/dev/null || true)"
-  fi
-  if [[ "$public_region" == "$region" && "$public_national" == "$national" && "$public_frozen" == "$frozen" ]]; then
-    log "YUNNAN $run verified: region=$region_count national=$national_count hail=$frozen_count first=${region%%,*}"
-    return
-  fi
-  log "YUNNAN $run public sequence mismatch; republish region=$region_count national=$national_count hail=$frozen_count first=${region%%,*}"
-  run_action "$IAPLACS_SCRIPT_DIR/publish_worknx_yunnan_airports_to_github.sh" --output-run "$run"
+  audit_supercooled_output "$SERVICE" "$PUBLIC_SERVICE" "$run" "$public_run"
 }
 
 audit_shangrao_output() {
@@ -559,10 +486,12 @@ list_completed_wrf() {
     # Select the initial output exactly; backups must never shadow live data.
     candidate="$run_dir/gfs/wrf/wrfout_d01_${run_id:0:4}-${run_id:4:2}-${run_id:6:2}_${run_id:8:2}:00:00"
     [[ -f "$candidate" ]] || continue
-    rsl="$(dirname "$candidate")/rsl.error.0000"
-    if [[ -f "$rsl" ]] && tail -n 200 "$rsl" | grep -q 'SUCCESS COMPLETE WRF'; then
-      printf '%s\n' "$candidate"
+    rsl="$run_dir/gfs/wrf/rsl.error.0000"
+    if [[ -f "$rsl" ]] && tail -n 200 "$rsl" | grep 'SUCCESS COMPLETE WRF' >/dev/null; then
       ((emitted += 1))
+      if [[ "${AUDIT_PHASE:-all}" != history || "$emitted" != 1 ]]; then
+        printf '%s\n' "$candidate"
+      fi
       (( emitted >= MODEL_AUDIT_RUNS )) && return 0
     fi
   done < <(
@@ -593,7 +522,7 @@ submit_missing_render() {
   if [[ "$family" == "ningxia" ]] && [[ "$(TZ=Asia/Shanghai date +%Y%m%d%H%M)" < "202609131130" ]]; then
     return 0
   fi
-  local prefix source expected time_count expected_count rendered_windows rendered_count
+  local prefix source expected time_count expected_count rendered_windows rendered_count nested nested_count
   while IFS= read -r source; do
     [[ -n "$source" ]] || continue
     if ! prefix="$(utc_wrf_prefix "$source")"; then
@@ -608,6 +537,18 @@ submit_missing_render() {
       log "WARNING: cannot read model Time count; defer output: $source"
       ((ACTION_FAILURES += 1))
       continue
+    fi
+    # Match the renderer: wide and nested panels share the shorter usable span.
+    nested="${source/wrfout_d01_/wrfout_d02_}"
+    if [[ "$family" == xinjiang || "$family" == yunnan ]] && [[ -f "$nested" ]]; then
+      if ! nested_count="$(wrf_time_count "$nested")"; then
+        log "WARNING: cannot read nested Time count; defer output: $nested"
+        ((ACTION_FAILURES += 1))
+        continue
+      fi
+      if [[ "$nested_count" =~ ^[0-9]+$ ]] && (( nested_count >= 14 && nested_count < time_count )); then
+        time_count="$nested_count"
+      fi
     fi
     expected_count="$(expected_hourly_count "$time_count")"
     if (( expected_count < 1 )); then
@@ -632,67 +573,83 @@ submit_missing_render() {
     else
       run_action "$renderer" --run "$expected"
     fi
-    if (( ACTION_SUCCEEDED )); then
-      ((MISSING_RENDER_REPAIRS += 1))
-    fi
+    ((MISSING_RENDER_REPAIRS += 1))
     # Repair at most one historical gap per service in each scheduled audit.
     return 0
   done < <(list_completed_wrf "$model_root")
 }
 
-log "publication audit started (dry_run=$DRY_RUN)"
+log "publication audit started (dry_run=$DRY_RUN phase=$AUDIT_PHASE)"
+PUBLIC_SERVICE="$SERVICE"
+PUBLIC_PREFIX=""
+VIS_AFTER=20261029_23
+RADAR_AFTER=20261105_23
 case "$SERVICE" in
-  ningxia) MODEL_FAMILY=WORK; OUTPUT_FAMILY=worknx_ningxia_overview; PUBLISHER=publish_worknx_ningxia_to_github.sh ;;
-  xinjiang) MODEL_FAMILY=WORK_xj; OUTPUT_FAMILY=workxj_xinjiang_overview; PUBLISHER=publish_workxj_xinjiang_to_github.sh ;;
-  yunnan) MODEL_FAMILY=WORK_yn; OUTPUT_FAMILY=worknx_yunnan_airports_overview; PUBLISHER=publish_worknx_yunnan_airports_to_github.sh ;;
+  ningxia)
+    MODEL_FAMILY=WORK; OUTPUT_FAMILY=worknx_ningxia_overview
+    PUBLISHER=publish_worknx_ningxia_to_github.sh
+    WIDE_FRAME=worknx_national; VIS_AFTER=20261027_17 ;;
+  xinjiang)
+    MODEL_FAMILY=WORK_xj; OUTPUT_FAMILY=workxj_xinjiang_overview
+    PUBLISHER=publish_workxj_xinjiang_to_github.sh
+    WIDE_FRAME=workxj_national ;;
+  yunnan)
+    MODEL_FAMILY=WORK_yn; OUTPUT_FAMILY=worknx_yunnan_airports_overview
+    PUBLISHER=publish_worknx_yunnan_airports_to_github.sh
+    PUBLIC_SERVICE=airport; PUBLIC_PREFIX=airport_yunnan_
+    WIDE_FRAME=airport_national; RADAR_AFTER=20261028_11 ;;
 esac
+MODEL_ROOT="${AUDIT_MODEL_ROOT:-/data1/elpt_2022_00083/zhoubj/$MODEL_FAMILY}"
+OUTPUT_ROOT="$SCRIPT_DIR/$OUTPUT_FAMILY"
 
-# This phase must run before the long whole-service repair lock. The visibility
-# publisher has its own nonblocking lock and durable receipt, so another audit
-# can repair the newest published run while historical rain rendering continues.
-CATALOG_READY=0
-if fetch_public_catalog; then
-  CATALOG_READY=1
-  if [[ "$SERVICE" != ningxia ]]; then
-    prioritize_latest_visibility || { log "ERROR: latest visibility priority check failed"; ((ACTION_FAILURES += 1)); }
+defer_service() {
+  if [[ -n "${AUDIT_CYCLE_DIR:-}" ]]; then
+    : > "$AUDIT_CYCLE_DIR/$SERVICE.defer"
   fi
-else
-  log "public catalog unavailable; continue model discovery and retry next audit"
-fi
+  (( ACTION_FAILURES == 0 )) || exit 1
+  exit 0
+}
+
 exec 9>"$LOG_DIR/publication-audit-$SERVICE.lock"
-if ! flock -n 9; then
-  log "publication audit already running; skip historical work after priority check"
-  (( ACTION_FAILURES == 0 ))
-  exit $?
+if ! flock -n 9 || ! publisher_available; then
+  log "publisher or audit already running; skip this service until next cycle"
+  defer_service
 fi
 
-# Catalog failure must not prevent discovery of new completed model output.
-# Publishing still uses the normal service and shared Git transaction locks.
-submit_missing_render "$SERVICE" "/data1/elpt_2022_00083/zhoubj/$MODEL_FAMILY" \
-  "$SCRIPT_DIR/$OUTPUT_FAMILY" "$IAPLACS_SCRIPT_DIR/$PUBLISHER"
-
-# Allow Pages to deploy a just-repaired run before comparing its catalog.
-if (( ! DRY_RUN && MISSING_RENDER_REPAIRS > 0 )); then
-  log "attempted $MISSING_RENDER_REPAIRS missing-render repair(s); failures=$ACTION_FAILURES; defer public comparison to the next audit"
-  (( ACTION_FAILURES == 0 )) && exit 0
-  exit 1
+# No network or diagnostic imports before discovery of completed model output.
+if [[ "$AUDIT_PHASE" != latest ]]; then
+  if [[ "$SERVICE" == yunnan && "$AUDIT_PHASE" == models ]]; then
+    run_action bash "$IAPLACS_SCRIPT_DIR/publish_workyn_yunnan_airports_if_new.sh"
+    (( ! ACTION_BUSY && ! ACTION_FAILURES )) || defer_service
+    [[ -z "${AUDIT_CYCLE_DIR:-}" || ! -f "$AUDIT_CYCLE_DIR/yunnan.defer" ]] || defer_service
+  fi
+  submit_missing_render "$SERVICE" "$MODEL_ROOT" "$OUTPUT_ROOT" "$IAPLACS_SCRIPT_DIR/$PUBLISHER"
+  if (( ! DRY_RUN && MISSING_RENDER_REPAIRS > 0 )); then
+    log "attempted exact missing-render repair; defer public comparison to next cycle"
+    defer_service
+  fi
+  if [[ "$AUDIT_PHASE" == models ]]; then
+    (( ACTION_FAILURES == 0 )) || exit 1
+    exit 0
+  fi
 fi
 
-if (( ! CATALOG_READY )) && ! fetch_public_catalog; then
+if ! fetch_public_catalog; then
   log "public catalog fetch through $GITHUB_HOST failed; retry on next scheduled check"
   exit 75
 fi
-while IFS= read -r run; do
-  [[ -n "$run" ]] && "audit_${SERVICE}_output" "$run"
-done < <(list_output_runs "$SCRIPT_DIR/$OUTPUT_FAMILY")
-# Existing products retain priority; disabled additions never delay their audit.
-while IFS= read -r run; do
+output_runs=()
+while IFS= read -r run; do output_runs+=("$run"); done < <(list_output_runs "$OUTPUT_ROOT")
+LATEST_OUTPUT="${output_runs[0]:-}"
+if [[ "$AUDIT_PHASE" != history && "$SERVICE" != ningxia ]]; then
+  prioritize_latest_visibility || { log "ERROR: latest visibility check failed"; ((ACTION_FAILURES += 1)); }
+fi
+for run in "${output_runs[@]:-}"; do
   [[ -n "$run" ]] || continue
-  if [[ "$SERVICE" == yunnan ]]; then
-    audit_supercooled_output yunnan airport "$run" "airport_yunnan_$run"
-  else
-    audit_supercooled_output "$SERVICE" "$SERVICE" "$run" "$run"
-  fi
-done < <(list_output_runs "$SCRIPT_DIR/$OUTPUT_FAMILY")
+  (( ! ACTION_BUSY )) || defer_service
+  [[ "$AUDIT_PHASE" != history || "$run" != "$LATEST_OUTPUT" ]] || continue
+  audit_output "$run"
+done
+(( ! ACTION_BUSY )) || defer_service
 log "publication audit finished; action failures=$ACTION_FAILURES"
 (( ACTION_FAILURES == 0 ))

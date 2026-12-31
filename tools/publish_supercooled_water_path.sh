@@ -36,7 +36,7 @@ source "$SCRIPT_PATH/runtime_paths.sh" "${original_args[@]}"
 PYTHON_BIN="${PYTHON_BIN:-/public/software/apps/conda/latest/bin/python3}"
 model_root="${SUPERCOOLED_MODEL_ROOT:-/data1/elpt_2022_00083/zhoubj/$model}"
 wrf_dir="$model_root/${run/_/}/gfs/wrf"
-if [[ ! -f "$wrf_dir/rsl.error.0000" ]] || ! tail -n 200 "$wrf_dir/rsl.error.0000" | grep -q 'SUCCESS COMPLETE WRF'; then
+if [[ ! -f "$wrf_dir/rsl.error.0000" ]] || ! tail -n 200 "$wrf_dir/rsl.error.0000" | grep 'SUCCESS COMPLETE WRF' >/dev/null; then
   echo "Supercooled $profile $run: waiting for WRF completion"
   exit 75
 fi
@@ -47,14 +47,20 @@ flock -n 7 || exit 75
 input="$wrf_dir/wrfout_d01_${run:0:4}-${run:4:2}-${run:6:2}_${run:9:2}:00:00"
 map_args=(--province-shp "$ROOT/SHP/省界_region.shp")
 [[ -z "$city" ]] || map_args+=(--city-shp "$ROOT/SHP/$city.shp")
-"$PYTHON_BIN" "$SCRIPT_PATH/render_supercooled_water_path.py" --input "$input" \
+map_dir="$SCRIPT_PATH"
+[[ "$run" > 20261231_17 && -d "$map_dir/maps" ]] && map_dir="$map_dir/maps"
+render_started=$SECONDS
+"$PYTHON_BIN" "$map_dir/render_supercooled_water_path.py" --input "$input" \
   --output "$output" --profile "$profile" --run "$run" "${map_args[@]}"
+echo "stage=diagnostic_render service=$profile product=supercooled run=$run elapsed_seconds=$((SECONDS - render_started))"
 (( ! render_only )) || { echo "Render-only complete; nothing published"; exit 0; }
 digest="$(sha256sum "$output/production_manifest.json" | awk '{print $1}')"
 receipt="$output/.published-sha256"
-if [[ -f "$receipt" && "$(<"$receipt")" == "$digest" ]] && (( ! ensure_public )); then
-  echo "Supercooled $profile $run already published"
-  exit 0
+if [[ -f "$receipt" && "$(<"$receipt")" == "$digest" ]]; then
+  if (( ! ensure_public || $(date +%s) - $(stat -c %Y "$receipt") < 600 )); then
+    echo "Supercooled $profile $run already published"
+    exit 0
+  fi
 fi
 generation="$(PYTHONPATH="$SCRIPT_PATH${PYTHONPATH:+:$PYTHONPATH}" "$PYTHON_BIN" - "$output" <<'PY'
 import json

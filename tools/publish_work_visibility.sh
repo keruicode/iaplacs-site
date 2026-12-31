@@ -55,7 +55,7 @@ publication_state checking
 wrf_dir="$MODEL_ROOT/${run/_/}/gfs/wrf"
 source_file="$wrf_dir/wrfout_d01_${run:0:4}-${run:4:2}-${run:6:2}_${run:9:2}:00:00"
 if [[ ! -f "$wrf_dir/rsl.error.0000" ]] || \
-   ! tail -n 200 "$wrf_dir/rsl.error.0000" | grep -q 'SUCCESS COMPLETE WRF'; then
+   ! tail -n 200 "$wrf_dir/rsl.error.0000" | grep 'SUCCESS COMPLETE WRF' >/dev/null; then
   echo "Visibility $run: waiting for completed WRF output"
   publication_state waiting_model
   exit 0
@@ -93,7 +93,11 @@ if [[ "$profile" != ningxia ]]; then
   renderer=render_regional_visibility.py
 fi
 publication_state rendering
-"$PYTHON_BIN" "$IAPLACS_SCRIPT_DIR/$renderer" "${arguments[@]}" || status=$?
+map_dir="$IAPLACS_SCRIPT_DIR"
+[[ "$run" > 20261231_17 && -d "$map_dir/maps" ]] && map_dir="$map_dir/maps"
+render_started=$SECONDS
+"$PYTHON_BIN" "$map_dir/$renderer" "${arguments[@]}" || status=$?
+echo "stage=diagnostic_render service=$profile product=visibility run=$run elapsed_seconds=$((SECONDS - render_started)) exit=$status"
 if (( status == 3 )); then
   echo "Visibility $profile $run: source lacks requested field ($variable); existing products unchanged"
   publication_state waiting_source

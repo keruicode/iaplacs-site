@@ -31,6 +31,20 @@ iaplacs_require_compute() {
   export MAGICK_THREAD_LIMIT=1
 }
 
+# Slurm eligibility excludes time spent waiting for the parent WRF job.
+# Accounting is optional and must never block or fail a forecast.
+iaplacs_log_queue_time() {
+  local row eligible start
+  row="$(scontrol -o show job "$SLURM_JOB_ID" 2>/dev/null)" || return 0
+  [[ "$row" =~ EligibleTime=([0-9T:-]+) ]] || return 0
+  eligible="$(date -d "${BASH_REMATCH[1]}" +%s 2>/dev/null)" || return 0
+  [[ "$row" =~ StartTime=([0-9T:-]+) ]] || return 0
+  start="$(date -d "${BASH_REMATCH[1]}" +%s 2>/dev/null)" || return 0
+  (( start >= eligible )) || return 0
+  printf '%s job=%s stage=queue elapsed_seconds=%s\n' \
+    "$(date -Is)" "$SLURM_JOB_ID" "$((start - eligible))"
+}
+
 iaplacs_plot_entry() {
   local entry="$1"
   shift

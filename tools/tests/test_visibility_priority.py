@@ -23,6 +23,14 @@ def test_priority_selects_catalog_latest(tmp_path, service, prefix, present):
     )[0]
     key = "airport" if service == "yunnan" else service
     catalog = tmp_path / "catalog.json"
+    index = tmp_path / "catalog.tsv"
+    indexer = source.split("index_catalog() {", 1)[1].split(
+        "\nfetch_public_catalog()", 1
+    )[0]
+    lookups = source.split("public_windows() {", 1)[1].split(
+        "\nxinjiang_aviation_is_current()", 1
+    )[0]
+    product = {"id": f"{key}_visibility", "frames": [{"id": "regional"}]}
     catalog.write_text(
         json.dumps(
             {
@@ -31,7 +39,10 @@ def test_priority_selects_catalog_latest(tmp_path, service, prefix, present):
                         "latest_run": prefix + "20261031_18",
                         "runs": [
                             {"id": prefix + "20261030_00"},
-                            {"id": prefix + "20261031_18"},
+                            {
+                                "id": prefix + "20261031_18",
+                                "products": [product] if present else [],
+                            },
                         ],
                     }
                 }
@@ -41,10 +52,15 @@ def test_priority_selects_catalog_latest(tmp_path, service, prefix, present):
     script = (
         "set -euo pipefail\n"
         f"SERVICE={service}\nPYTHON_BIN={shlex.quote(sys.executable)}\n"
-        f"AUDIT_CATALOG={shlex.quote(str(catalog))}\nIAPLACS_SCRIPT_DIR=/scripts\n"
-        f"public_product_exists() {{ return {0 if present else 1}; }}\n"
-        "log() { :; }\nrun_action() { printf '%s\\n' \"$*\"; }\n"
-        "prioritize_latest_visibility() {"
+        f"AUDIT_CATALOG={shlex.quote(str(index))}\nIAPLACS_SCRIPT_DIR=/scripts\n"
+        f"PUBLIC_SERVICE={key}\nPUBLIC_PREFIX={prefix}\nLATEST_OUTPUT=20261031_18\n"
+        "log() { :; }\nrun_diagnostic() { printf '%s\\n' \"$*\"; }\n"
+        "index_catalog() {"
+        + indexer
+        + "\npublic_windows() {"
+        + lookups
+        + f'\nindex_catalog < {shlex.quote(str(catalog))} > "$AUDIT_CATALOG"\n'
+        + "prioritize_latest_visibility() {"
         + function
         + "\nprioritize_latest_visibility\n"
     )
@@ -54,6 +70,17 @@ def test_priority_selects_catalog_latest(tmp_path, service, prefix, present):
     assert f"--profile {service} --run 20261031_18" in result.stdout
     assert "20261030_00" not in result.stdout
     assert ("--ensure-public" in result.stdout) is not present
+    stale = subprocess.run(
+        [
+            "bash",
+            "-c",
+            script.replace("LATEST_OUTPUT=20261031_18", "LATEST_OUTPUT=20261101_00"),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert not stale.stdout
 
 
 def publication_fixture(tmp_path):

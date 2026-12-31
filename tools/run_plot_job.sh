@@ -6,6 +6,7 @@ source "$1/runtime_paths.sh"
 shift
 source "$IAPLACS_SCRIPT_DIR/plot_scheduler.sh"
 iaplacs_require_compute || exit 77
+iaplacs_log_queue_time
 printf '%s job=%s node=%s cpus=%s command=' \
   "$(date -Is)" "$SLURM_JOB_ID" "$(hostname -s)" "${SLURM_CPUS_PER_TASK:-unknown}"
 printf '%q ' "$@"

@@ -15,6 +15,11 @@ import struct
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from plot_runtime import require_plot_allocation
+
+if __name__ == "__main__":
+    require_plot_allocation()
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -84,7 +89,12 @@ def configure_matplotlib():
     # IAP does not have these fonts installed system-wide.  The preview wrapper
     # keeps private copies beside the runtime script so figures remain portable.
     script_dir = Path(__file__).resolve().parent
-    font_roots = (script_dir / "fonts", script_dir.parent / "fonts")
+    font_roots = (
+        script_dir / "fonts",
+        script_dir.parent / "fonts",
+        script_dir.parent.parent / "fonts",
+        Path("/System/Library/Fonts/Supplemental"),
+    )
     for font_name in ("Times New Roman.ttf", "Times New Roman Bold.ttf", "Songti.ttc"):
         for font_root in font_roots:
             font_path = font_root / font_name
@@ -334,8 +344,9 @@ def decorate(
     x_texts = ax.set_xticklabels(x_labels, fontsize=tick_size, fontweight="bold")
     # Keep every panel's edge coordinates.  Align the first and last labels
     # toward the map interior so adjacent montage panels do not collide.
-    if x_texts:
+    if x_texts and np.isclose(ax.get_xticks()[0], west):
         x_texts[0].set_horizontalalignment("left")
+    if x_texts and np.isclose(ax.get_xticks()[-1], east):
         x_texts[-1].set_horizontalalignment("right")
     ax.set_yticklabels(["%d°N" % value for value in ax.get_yticks()], fontsize=tick_size, fontweight="bold")
     for spine in ax.spines.values():
@@ -400,16 +411,21 @@ def style_colorbar(colorbar, bounds, unit, label_size=14, tick_size=12, horizont
     colorbar.ax.tick_params(labelsize=tick_size, width=1.6, length=4, pad=3)
     for label in colorbar.ax.get_xticklabels() + colorbar.ax.get_yticklabels():
         label.set_fontweight("bold")
-    if horizontal:
-        colorbar.set_label(unit, fontsize=label_size, labelpad=7, **cn_props())
-    else:
-        colorbar.set_label(unit, fontsize=label_size, labelpad=9, **cn_props())
+    colorbar.set_label(
+        unit, fontsize=label_size, labelpad=7 if horizontal else 9,
+        **cn_sized_props(label_size),
+    )
 
 
-def valid_interval(moment):
-    start = moment.astimezone(BJT)
-    end = start + timedelta(hours=1)
-    return "%s-%s BJT" % (start.strftime("%m-%d %H:%M"), end.strftime("%H:%M"))
+def valid_label(moment: datetime) -> str:
+    """T2 and wind diagnostics are valid at the WRF time, not a following interval."""
+    return moment.astimezone(BJT).strftime("%m-%d %H:%M BJT")
+
+
+def map_height(width: float, region: tuple) -> float:
+    """Height in inches for equal-scale longitude/latitude axes."""
+    west, east, south, north = region
+    return width * (north - south) / (east - west)
 
 
 def single_map(
@@ -427,19 +443,26 @@ def single_map(
     airports,
     plane_scale,
 ):
-    figure = plt.figure(figsize=(12.0, 9.2), layout="constrained")
-    grid = figure.add_gridspec(1, 2, width_ratios=(32, 1), wspace=0.04)
-    axis = figure.add_subplot(grid[0, 0])
-    color_axis = figure.add_subplot(grid[0, 1])
+    width = 10.7
+    height = map_height(width, region)
+    figure = plt.figure(figsize=(width, height))
+    axis = figure.add_axes([0, 0, 1, 1])
+    color_axis = figure.add_axes([1.035, 0, 0.031, 1])
     image, bounds = plot_product(
         axis, lon, lat, data, kind, province, cities, region, airports,
         tick_size=20, plane_scale=plane_scale, target_vectors=32,
     )
-    figure.suptitle(valid_time, fontsize=28, fontweight="bold", y=0.985, **cn_props())
+    axis.set_title(valid_time, fontsize=28, fontweight="bold", pad=9)
     colorbar = figure.colorbar(image, cax=color_axis, orientation="vertical")
-    style_colorbar(colorbar, bounds, unit, label_size=16, tick_size=13)
+    style_colorbar(colorbar, bounds, unit, label_size=19, tick_size=17)
     figure.savefig(str(path), dpi=420, bbox_inches="tight", pad_inches=0.04)
     plt.close(figure)
+
+
+def montage_grid(time_count: int) -> tuple:
+    """Match 12-hour precipitation montages without changing longer archives."""
+    columns = 3 if time_count == 12 else 4
+    return columns, max(1, math.ceil(time_count / columns))
 
 
 def montage(
@@ -457,13 +480,19 @@ def montage(
     plane_scale,
     initialization_label,
 ):
-    columns = 4
-    rows = max(1, int(math.ceil(len(time_steps) / float(columns))))
-    figure_height = max(10.8, 2.65 * rows + 1.5)
-    figure, axes = plt.subplots(rows, columns, figsize=(18.2, figure_height))
+    columns, rows = montage_grid(len(time_steps))
+    # Fit the page to the real d02 aspect, preserving the panel width and DPI.
+    panel_width = 4.2 if columns == 3 else 3.6
+    panel_height = map_height(panel_width, region)
+    gap_x, gap_y = 0.50, 0.46
+    width = columns * panel_width + (columns - 1) * gap_x
+    height = rows * panel_height + (rows - 1) * gap_y
+    figure, axes = plt.subplots(rows, columns, figsize=(width, height))
     axes = np.asarray(axes).reshape(-1)
-    axes_top = 0.89 if rows <= 3 else 0.91
-    figure.subplots_adjust(left=0.085, right=0.875, bottom=0.065, top=axes_top, wspace=0.085, hspace=0.105)
+    figure.subplots_adjust(
+        left=0, right=1, bottom=0, top=1,
+        wspace=gap_x / panel_width, hspace=gap_y / panel_height,
+    )
     image = None
     bounds = None
     for index, axis in enumerate(axes):
@@ -473,18 +502,18 @@ def montage(
         data, valid_time = time_steps[index]
         image, bounds = plot_product(
             axis, lon, lat, data, kind, province, cities, region, airports,
-            show_x=index // columns == rows - 1,
-            show_y=index % 4 == 0,
-            tick_size=19,
+            show_x=index + columns >= len(time_steps),
+            show_y=index % columns == 0,
+            tick_size=18,
             plane_scale=plane_scale,
             target_vectors=18,
         )
-        axis.set_title(valid_interval(valid_time), fontsize=18, pad=5, fontweight="bold")
+        axis.set_title(valid_label(valid_time), fontsize=18, pad=5, fontweight="bold")
     figure.suptitle("Forecast Initialization: %s" % initialization_label,
-                    fontsize=25, y=0.975, fontweight="bold")
-    color_axis = figure.add_axes([0.905, 0.155, 0.018, 0.67])
+                    fontsize=25, y=1 + 0.50 / height, va="bottom", fontweight="bold")
+    color_axis = figure.add_axes([1.024, 0.015, 0.020, 0.97])
     colorbar = figure.colorbar(image, cax=color_axis, orientation="vertical")
-    style_colorbar(colorbar, bounds, unit, label_size=16, tick_size=13)
+    style_colorbar(colorbar, bounds, unit, label_size=19, tick_size=17)
     figure.savefig(str(output), dpi=420, bbox_inches="tight", pad_inches=0.03)
     plt.close(figure)
 
@@ -625,8 +654,8 @@ def station_meteogram(output, times, station_data, selected_keys, airports):
 
 def montage_filename(kind, start, time_count):
     last = start + time_count - 1
-    rows = max(1, int(math.ceil(time_count / 4.0)))
-    return "%s_T%02d_T%02d_4x%d.png" % (kind, start, last, rows)
+    columns, rows = montage_grid(time_count)
+    return f"{kind}_T{start:02d}_T{last:02d}_{columns}x{rows}.png"
 
 
 def write_production_manifest(
@@ -646,8 +675,9 @@ def write_production_manifest(
                 panels.append({
                     "id": "aviation_%s_%s" % (plot_key, stamp),
                     "lead": lead,
-                    "lead_label": valid_interval(valid_time),
-                    "valid_label": valid_interval(valid_time),
+                    "time_kind": "instant",
+                    "lead_label": valid_label(valid_time),
+                    "valid_label": valid_label(valid_time),
                     "valid_time": valid_time.astimezone(BJT).isoformat(),
                     "file": "hourly_%s/%s_%s.png" % (plot_key, plot_key, stamp),
                 })
@@ -712,8 +742,9 @@ def write_web_manifest(output, times, start=13):
                 panels.append({
                     "id": "aviation_%s_%s" % (plot_key, stamp),
                     "lead": lead,
-                    "lead_label": valid_interval(valid_time),
-                    "valid_label": valid_interval(valid_time),
+                    "time_kind": "instant",
+                    "lead_label": valid_label(valid_time),
+                    "valid_label": valid_label(valid_time),
                     "valid_time": valid_time.astimezone(BJT).isoformat(),
                     "file": "%s/%s.webp" % (asset_root, relative),
                     "full_file": "%s/%s.png" % (asset_root, relative),
@@ -854,7 +885,7 @@ def main():
         ]
         for index, valid_time in zip(range(args.start, end), times):
             data = diagnostics(ds, index, row0, row1, col0, col1, cosine, sine, terrain, dx, dy)
-            label = valid_interval(valid_time)
+            label = valid_label(valid_time)
             stamp = valid_time.astimezone(BJT).strftime("%Y%m%d_%H")
             for key, title, unit in PLOT_PRODUCTS:
                 panel = hourly_dirs[key] / ("%s_%s.png" % (key, stamp))

@@ -35,53 +35,6 @@ if [[ -z "$PYTHON_BIN" || ! -x "$PYTHON_BIN" ]]; then
 	exit 127
 fi
 
-make_webp() {
-	local source="$1"
-	local max_size="$2"
-	local output
-	output="${source%.png}.webp"
-
-	if [ "${IAPLACS_WEBP_FORCE:-0}" != "1" ] && [ -f "$output" ] && [ ! "$source" -nt "$output" ]; then
-		return
-	fi
-
-	"$PYTHON_BIN" - "$source" "$output" "$max_size" <<'PY'
-import sys
-from PIL import Image
-
-source, output, max_size = sys.argv[1], sys.argv[2], int(sys.argv[3])
-with Image.open(source) as image:
-    image.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
-    image.save(output, "WEBP", quality=95, method=6)
-PY
-	touch -r "$source" "$output"
-}
-
-make_preview_webp() {
-	local source="$1"
-	local output
-	output="${source%.png}.preview.webp"
-
-	if [ "${IAPLACS_PREVIEW_FORCE:-0}" != "1" ] && [ -f "$output" ] && [ ! "$source" -nt "$output" ]; then
-		return
-	fi
-
-	"$PYTHON_BIN" - "$source" "$output" <<'PY'
-import sys
-from PIL import Image
-
-source, output = sys.argv[1], sys.argv[2]
-with Image.open(source) as image:
-    image.thumbnail((2400, 2400), Image.Resampling.LANCZOS)
-    image.save(output, "WEBP", quality=85, method=6)
-PY
-	if [ "${IAPLACS_PREVIEW_FORCE:-0}" = "1" ]; then
-		touch "$output"
-	else
-		touch -r "$source" "$output"
-	fi
-}
-
 if [ ! -d "$WORK_NX_ROOT" ]; then
 	echo "ERROR: WORK_NX_ROOT not found: $WORK_NX_ROOT" >&2
 	exit 1
@@ -149,8 +102,9 @@ generated_at="$(date -d "@$src_epoch" '+%Y-%m-%dT%H:%M:%S+08:00')"
 run_dir="$STAGE_DIR/$run_prefix"
 mkdir -p "$run_dir"
 cp -f --preserve=timestamps -- "$src" "$run_dir/$base"
-make_webp "$run_dir/$base" 6000
-make_preview_webp "$run_dir/$base"
+"$PYTHON_BIN" "$IAPLACS_SCRIPT_DIR/prepare_forecast_webp.py" --kind summary --preview \
+  --renderer "$IAPLACS_SCRIPT_DIR/render_worknx_ningxia_overview.sh" \
+  --cache "$run_dir/.$base.conversion.json" "$run_dir/$base"
 webp_base="${base%.png}.webp"
 preview_base="${base%.png}.preview.webp"
 webp_bytes="$(stat -c '%s' "$run_dir/$webp_base")"
@@ -184,8 +138,14 @@ if [[ -n "${NX_BATCH_DIR:-}" && "${NX_BATCH_COMMIT:-0}" != 1 ]]; then
 	cp -p "$run_dir/$base" "$run_dir/$webp_base" "$run_dir/$preview_base" "$NX_BATCH_DIR/"
 	exit 0
 fi
-ssh "$GITHUB_HOST" "mkdir -p ~/incoming/${PUBLISH_FAMILY}_${run_prefix}"
-rsync -av "$run_dir/$base" "$run_dir/$webp_base" "$run_dir/$preview_base" "$run_dir/manifest_fragment.json" "$GITHUB_HOST:~/incoming/${PUBLISH_FAMILY}_${run_prefix}/"
+transfer_started=$SECONDS
+if [[ "${NX_BATCH_COMMIT:-0}" == 1 ]]; then
+	cp -p "$run_dir/manifest_fragment.json" "$NX_BATCH_DIR/"
+	ssh "$GITHUB_HOST" "mkdir -p ~/incoming"
+else
+	ssh "$GITHUB_HOST" "mkdir -p ~/incoming/${PUBLISH_FAMILY}_${run_prefix}"
+	rsync -ac "$run_dir/$base" "$run_dir/$webp_base" "$run_dir/$preview_base" "$run_dir/manifest_fragment.json" "$GITHUB_HOST:~/incoming/${PUBLISH_FAMILY}_${run_prefix}/"
+fi
 
 remote_env_cmd=$(
 	printf 'RUN_PREFIX=%q BASE=%q WEBP_BASE=%q PREVIEW_BASE=%q REPO_REL_DIR=%q REPO_REL_FILE=%q REPO_REL_WEBP_FILE=%q RUN_TIME_BJT=%q VALID_TIME_BJT=%q GENERATED_AT=%q BYTES=%q WEBP_BYTES=%q GIT_URL=%q REMOTE_SITE_REPO=%q GITHUB_KEY=%q GIT_USER_NAME=%q GIT_USER_EMAIL=%q IAPLACS_ASSET_FORCE_UPLOAD=%q PUBLISH_FAMILY=%q SOURCE_LABEL=%q bash -s' \
@@ -193,10 +153,12 @@ remote_env_cmd=$(
 )
 
 if [[ "${NX_BATCH_COMMIT:-0}" == 1 ]]; then
-	rsync -a --delete "$NX_BATCH_DIR/" "$GITHUB_HOST:~/incoming/nx_batch_$run_prefix/"
+	rsync -ac --delete "$NX_BATCH_DIR/" "$GITHUB_HOST:~/incoming/batch_${PUBLISH_FAMILY}_$run_prefix/"
 	remote_env_cmd="NX_BATCH_COMMIT=1 $remote_env_cmd"
 fi
-ssh "$GITHUB_HOST" "$remote_env_cmd" <<'REMOTE'
+echo "stage=transfer family=$PUBLISH_FAMILY elapsed_seconds=$((SECONDS - transfer_started))"
+source "$IAPLACS_SCRIPT_DIR/oss_rasters.sh"
+iaplacs_remote_publish "$remote_env_cmd" <<'REMOTE'
 set -Eeuo pipefail
 
 unset LD_LIBRARY_PATH LIBRARY_PATH LD_PRELOAD
@@ -267,15 +229,11 @@ publish_oss_assets() {
 
 	first_relative=""
 	if [[ "${NX_BATCH_COMMIT:-0}" == 1 ]]; then
-		local batch="$HOME/incoming/nx_batch_$RUN_PREFIX" extension
-		for extension in png webp; do
-			GOMAXPROCS=1 "$ossutil_bin" cp "$batch/" "oss://${IAPLACS_OSS_BUCKET}/${prefix:+$prefix/}$REPO_REL_DIR/" \
-				-r -f -j 1 --parallel 1 --include "*.$extension" --disable-ignore-error \
-				--disable-dir-object -e "$IAPLACS_OSS_ENDPOINT" --meta "Cache-Control:no-cache#Content-Type:image/$extension" --acl "$object_acl"
-		done
+		local batch="$HOME/incoming/batch_${PUBLISH_FAMILY}_$RUN_PREFIX"
+		iaplacs_upload_rasters "$batch" "$REPO_REL_DIR"
 		curl -fsS --range 0-0 --max-time 30 -o /dev/null "$IAPLACS_ASSET_BASE_URL/$REPO_REL_DIR/$WEBP_BASE"
 		local sub sample
-		for sub in visibility radar supercooled; do
+		for sub in visibility radar supercooled aviation; do
 			[[ -d "$batch/$sub" ]] || continue
 			sample="$(find "$batch/$sub" -type f -name '*.webp' -print -quit)"
 			[[ -n "$sample" ]] || exit 65
@@ -352,7 +310,8 @@ prune_oss_assets() {
 }
 
 if [[ "${NX_BATCH_COMMIT:-0}" == 1 ]]; then
-	trap 'rm -rf -- "$HOME/incoming/nx_batch_$RUN_PREFIX"' EXIT
+	INCOMING="$HOME/incoming/batch_${PUBLISH_FAMILY}_$RUN_PREFIX"
+	trap 'rm -rf -- "$HOME/incoming/batch_${PUBLISH_FAMILY}_$RUN_PREFIX"' EXIT
 	publish_oss_assets
 fi
 if command -v flock >/dev/null 2>&1; then
@@ -378,7 +337,7 @@ EOF
 chmod 700 "$GIT_SSH_WRAPPER"
 trap 'rm -f "$GIT_SSH_WRAPPER"' EXIT
 if [[ "${NX_BATCH_COMMIT:-0}" == 1 ]]; then
-	trap 'rm -f "$GIT_SSH_WRAPPER"; rm -rf -- "$HOME/incoming/nx_batch_$RUN_PREFIX"' EXIT
+	trap 'rm -f "$GIT_SSH_WRAPPER"; rm -rf -- "$HOME/incoming/batch_${PUBLISH_FAMILY}_$RUN_PREFIX"' EXIT
 fi
 export GIT_SSH="$GIT_SSH_WRAPPER"
 
@@ -387,7 +346,9 @@ if [ ! -d "$SITE_REPO/.git" ]; then
 fi
 
 cd "$SITE_REPO"
+git_started=$SECONDS
 python3 tools/publication_checkout.py prepare
+echo "stage=git_prepare elapsed_seconds=$((SECONDS - git_started))"
 
 mkdir -p "$DEST"
 # A single run directory contains national, regional, and accumulated products.
@@ -402,10 +363,16 @@ if [[ "$BASE" == *"_combined_overview_"* ]]; then
 		rm -f -- "$stale_layout"
 	done
 fi
-rsync -av --include="$BASE" --include="$WEBP_BASE" --include="$PREVIEW_BASE" --include="manifest_fragment.json" --exclude='*' "$INCOMING/" "$DEST/"
 if [[ "${NX_BATCH_COMMIT:-0}" == 1 ]]; then
-	rsync -a "$HOME/incoming/nx_batch_$RUN_PREFIX/" "$DEST/"
+	batch="$HOME/incoming/batch_${PUBLISH_FAMILY}_$RUN_PREFIX"
+	# Only replace subtrees that were successfully staged. Keep deferred diagnostics.
+	for product in aviation visibility radar supercooled; do
+		[[ ! -s "$batch/$product/production_manifest.json" ]] || \
+			rsync -ac --delete "$batch/$product/" "$DEST/$product/"
+	done
+	rsync -ac --exclude='*/' "$batch/" "$DEST/"
 else
+	rsync -ac --include="$BASE" --include="$WEBP_BASE" --include="$PREVIEW_BASE" --include="manifest_fragment.json" --exclude='*' "$INCOMING/" "$DEST/"
 	publish_oss_assets
 fi
 
@@ -575,6 +542,7 @@ atomic_write_json(catalog_path, catalog)
 PY
 fi
 
+catalog_started=$SECONDS
 CATALOG_BUILDER="$SITE_REPO/tools/build_forecast_catalog.py"
 if [ ! -f "$CATALOG_BUILDER" ]; then
 	echo "ERROR: forecast catalog builder not found: $CATALOG_BUILDER" >&2
@@ -583,7 +551,7 @@ fi
 "$PYTHON_BIN" "$CATALOG_BUILDER"
 if [[ "${NX_BATCH_COMMIT:-0}" == 1 ]]; then
 	for product in visibility radar supercooled; do
-		manifest="$HOME/incoming/nx_batch_$RUN_PREFIX/$product/production_manifest.json"
+		manifest="$HOME/incoming/batch_${PUBLISH_FAMILY}_$RUN_PREFIX/$product/production_manifest.json"
 		[[ ! -f "$manifest" ]] || "$PYTHON_BIN" tools/check_diagnostic_catalog.py --catalog data/current/forecast-runs.json --manifest "$manifest" --family "$PUBLISH_FAMILY" --run "$RUN_PREFIX"
 	done
 fi
@@ -592,12 +560,14 @@ git add data/current/manifest.json data/current/forecast-runs.json
 if git diff --cached --quiet; then
 	echo "No $SOURCE_LABEL summary changes to commit for $RUN_PREFIX"
 	python3 tools/publication_checkout.py finish
+	echo "stage=catalog_push elapsed_seconds=$((SECONDS - catalog_started))"
 	prune_oss_assets
 	exit 0
 fi
 
 git -c user.name="$GIT_USER_NAME" -c user.email="$GIT_USER_EMAIL" commit -m "Update ${SOURCE_LABEL} summary ${RUN_PREFIX}"
 python3 tools/publication_checkout.py finish
+echo "stage=catalog_push elapsed_seconds=$((SECONDS - catalog_started))"
 prune_oss_assets
 REMOTE
 
