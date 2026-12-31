@@ -12,6 +12,7 @@ import argparse
 import json
 import math
 import struct
+import zlib
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -455,7 +456,14 @@ def single_map(
     axis.set_title(valid_time, fontsize=28, fontweight="bold", pad=9)
     colorbar = figure.colorbar(image, cax=color_axis, orientation="vertical")
     style_colorbar(colorbar, bounds, unit, label_size=19, tick_size=17)
-    figure.savefig(str(path), dpi=420, bbox_inches="tight", pad_inches=0.04)
+    # Only change the lossless PNG encoder, not the map resolution or palette.
+    figure.savefig(
+        str(path),
+        dpi=420,
+        bbox_inches="tight",
+        pad_inches=0.04,
+        pil_kwargs={"compress_type": zlib.Z_DEFAULT_STRATEGY},
+    )
     plt.close(figure)
 
 
