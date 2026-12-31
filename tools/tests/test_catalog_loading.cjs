@@ -153,6 +153,28 @@ test("missing, cross-region or older responses preserve a healthy forecast", asy
   assert.equal(description.description, "");
 });
 
+test("refresh rejects an older edition and a new empty run above valid history", async () => {
+  const app = createApp();
+  const complete = { ...run(now), publication_time: "2027-01-01T05:55:00+08:00" };
+  const provisional = { ...run(now), publication_time: "2026-12-31T21:40:00Z" };
+  const replacement = { ...run(now), publication_time: "2026-12-31T22:05:00Z" };
+  const empty = { ...run("2027-01-01T00:00:00Z"), products: [] };
+  app.state.catalog = catalog(complete);
+  app.state.service = app.selectService(app.state.catalog);
+  app.state.sourceId = "huan";
+  app.els = {};
+  app.setText = () => {};
+  app.console.error = () => {};
+  for (const stale of [catalog(provisional), catalog(empty, complete)]) {
+    app.fetchForecastData = () => stale;
+    await app.loadForecast({ preserveSelection: true });
+    assert.equal(app.latestForecast(app.state.service), complete);
+  }
+  app.fetchForecastData = () => catalog(replacement);
+  await app.loadForecast({ preserveSelection: true });
+  assert.equal(app.latestForecast(app.state.service), replacement);
+});
+
 test("automatic polling pauses only while hidden", async () => {
   const app = createApp();
   let tick;

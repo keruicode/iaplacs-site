@@ -68,3 +68,41 @@ for (const read of [context.forecastFrameSource, context.viewerFrameSource, cont
 }
 assert.equal(context.highQualityFrameSource({}, panels[1]), "rain2.png");
 console.log("PASS: only next hour; no history, mosaics, slow links or stale views");
+
+const fallbackStart = source.indexOf("function requestFrameImage(");
+assert.notEqual(fallbackStart, -1);
+vm.runInContext(source.slice(fallbackStart, source.indexOf("function setImageState(", fallbackStart)), context);
+const loaded = [];
+const image = { removeAttribute() {}, set src(value) { loaded.push(value); } };
+let current = true;
+let failures = 0;
+const startFrame = (...files) => context.requestFrameImage(
+  image, files, () => current, () => { failures++; },
+);
+startFrame("preview.webp", "preview.webp", "medium.webp", "frame.png");
+assert.deepEqual(loaded, ["preview.webp"]);
+image.onerror();
+flush();
+assert.match(loaded[1], /^preview\.webp\?retry=\d+-1$/);
+image.onerror();
+image.onerror();
+assert.deepEqual(loaded.slice(2), ["medium.webp", "frame.png"]);
+assert.equal(failures, 0);
+image.onerror();
+assert.equal(failures, 1);
+
+// The only source of a PNG-only hour must not become its own fallback.
+startFrame("hour.png?v=1", "hour.png?v=1", "hour.png?v=1");
+image.onerror();
+flush();
+assert.match(loaded.at(-1), /^hour\.png\?v=1&retry=\d+-1$/);
+image.onerror();
+assert.equal(failures, 2);
+startFrame("stale.webp", "stale.png");
+image.onerror();
+current = false;
+flush();
+image.onerror();
+assert.equal(loaded.at(-1), "stale.webp");
+assert.equal(failures, 2);
+console.log("PASS: same-frame fallbacks only on failure, no stale or duplicate requests");

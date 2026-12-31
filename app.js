@@ -279,9 +279,13 @@ async function loadForecast({ preserveSelection, initialCatalog }) {
 
     // A stale CDN response must not replace a newer forecast already on screen.
     if (preserveSelection && state.service) {
-      const current = Date.parse(latestForecast(state.service)?.run_time);
-      const next = Date.parse(latestForecast(service)?.run_time);
-      if (!serviceHasRenderableFrames(service) ||
+      const currentRun = latestForecast(state.service);
+      const nextRun = latestForecast(service);
+      const current = Date.parse(currentRun?.run_time);
+      const next = Date.parse(nextRun?.run_time);
+      const olderEdition = next === current &&
+        Date.parse(nextRun?.publication_time) < Date.parse(currentRun?.publication_time);
+      if (!serviceHasRenderableFrames(service) || olderEdition ||
           (Number.isFinite(current) && !(next >= current))) {
         throw new Error("No current forecast for the selected region");
       }
@@ -475,13 +479,10 @@ async function fetchForecastDataForSource(source) {
 }
 
 function serviceHasRenderableFrames(service) {
-  return Boolean(
-    service?.runs?.some((run) =>
-      run?.products?.some((product) =>
-        product?.frames?.some((frame) => frame?.file || frame?.preview_file),
-      ),
-    ),
-  );
+  // A valid historical run does not make an empty latest run displayable.
+  return Boolean(latestForecast(service)?.products?.some((product) =>
+    product?.frames?.some((frame) => frame?.file || frame?.preview_file),
+  ));
 }
 
 function initialSourceId() {
@@ -945,7 +946,7 @@ function render() {
   setText(els.productTitle, product.title);
   setText(els.productUnit, `${product.category || "预报产品"} | ${product.unit || "--"}`);
   if (els.forecastImage) {
-    loadForecastImage(imageSrc, imageAlt);
+    loadForecastImage(imageSrc, imageAlt, viewerSrc, downloadSrc);
   }
   if (els.imageLink) els.imageLink.href = viewerSrc;
   if (els.imageDownload) {
@@ -1595,7 +1596,7 @@ function withAssetVersion(url, version) {
   return `${url}${separator}v=${encodeURIComponent(version || Date.now())}`;
 }
 
-function loadForecastImage(source, alt) {
+function loadForecastImage(source, alt, viewerSource, downloadSource) {
   const image = els.forecastImage;
   if (!image || !source) return;
   image.alt = alt;
@@ -1612,39 +1613,39 @@ function loadForecastImage(source, alt) {
   state.imageSource = source;
   state.imageStatus = "loading";
   setImageState("loading");
-  image.removeAttribute("src");
-
-  resolveForecastImage({ source, requestId, attempt: 0 });
-}
-
-async function resolveForecastImage({ source, requestId, attempt }) {
-  const displaySource = attempt > 0 ? withRetryVersion(source, attempt) : source;
-
-  els.forecastImage.onload = () => {
-    if (requestId !== state.imageRequestId) return;
+  const isCurrent = () => requestId === state.imageRequestId;
+  image.onload = () => {
+    if (!isCurrent()) return;
     state.imageStatus = "ready";
     setImageState("ready");
     scheduleNextHourPrefetch(requestId);
   };
-  els.forecastImage.onerror = () => {
-    if (requestId !== state.imageRequestId) return;
-    retryForecastImage({ source, requestId, attempt });
-  };
-  els.forecastImage.src = displaySource;
+  requestFrameImage(image, [source, viewerSource, downloadSource], isCurrent, () => {
+    state.imageStatus = "error";
+    state.imageSource = null;
+    setImageState("error");
+  });
 }
 
-function retryForecastImage({ source, requestId, attempt }) {
-  if (attempt < 1) {
-    window.setTimeout(() => {
-      if (requestId !== state.imageRequestId) return;
-      resolveForecastImage({ source, requestId, attempt: attempt + 1 });
-    }, 350);
-    return;
-  }
-
-  state.imageStatus = "error";
-  state.imageSource = null;
-  setImageState("error");
+// Only after a transient retry, try the other representations of this exact frame.
+function requestFrameImage(image, sources, isCurrent, onFailure) {
+  const [primary, ...remaining] = new Set(sources.filter(Boolean));
+  let retried = false;
+  image.onerror = () => {
+    if (!isCurrent()) return;
+    if (!retried) {
+      retried = true;
+      window.setTimeout(() => {
+        if (isCurrent()) image.src = withRetryVersion(primary, 1);
+      }, 350);
+    } else if (remaining.length) {
+      image.src = remaining.shift();
+    } else {
+      onFailure();
+    }
+  };
+  image.removeAttribute("src");
+  image.src = primary;
 }
 
 function withRetryVersion(url, attempt) {
@@ -1911,17 +1912,9 @@ function syncViewerFrame(source, alt, { reset = false } = {}) {
   viewerState.image.alt = alt;
   if (reset) resetViewer();
 
-  loadViewerImage({
-    source: viewerSource,
-    requestId,
-  });
-}
-
-function loadViewerImage({ source, requestId }) {
-  if (!viewerState.image) return;
-
+  const isCurrent = () => requestId === viewerState.requestId;
   viewerState.image.onload = () => {
-    if (requestId !== viewerState.requestId) return;
+    if (!isCurrent()) return;
     viewerState.loading = false;
     if (viewerState.resetOnImageLoad) {
       viewerState.resetOnImageLoad = false;
@@ -1930,13 +1923,11 @@ function loadViewerImage({ source, requestId }) {
       applyViewerTransform();
     }
   };
-  viewerState.image.onerror = () => {
-    if (requestId !== viewerState.requestId) return;
+  requestFrameImage(viewerState.image, [viewerSource, downloadSource, source], isCurrent, () => {
     viewerState.loading = false;
-    console.warn("viewer image request failed", source);
-  };
-  viewerState.image.removeAttribute("src");
-  viewerState.image.src = source;
+    viewerState.source = null;
+    console.warn("viewer image request failed", viewerSource);
+  });
 }
 
 function openImageViewer(opener) {
@@ -1961,6 +1952,12 @@ function openImageViewer(opener) {
 function closeImageViewer() {
   if (!viewerState.root || viewerState.root.hidden) return;
   viewerState.root.hidden = true;
+  if (viewerState.loading) {
+    viewerState.requestId += 1;
+    viewerState.loading = false;
+    viewerState.source = null;
+    viewerState.image.removeAttribute("src");
+  }
   viewerState.pointers.clear();
   viewerState.gesture = null;
   document.body.classList.remove("viewer-open");
