@@ -209,8 +209,8 @@ async function init() {
   setupDataSourceSwitch();
   setupForecastViewMode();
   setupAirportFeedback();
-  await selectLatestSource();
-  await loadForecast({ preserveSelection: false });
+  const initialCatalog = await selectLatestSource();
+  await loadForecast({ preserveSelection: false, initialCatalog });
   if (pageConfig.refreshMs > 0) {
     state.refreshTimer = window.setInterval(
       () => loadForecast({ preserveSelection: true }),
@@ -236,6 +236,7 @@ async function selectLatestSource() {
         const publishedTime = Date.parse(catalog.published_at || "");
         return {
           id: source.id,
+          catalog,
           time: Number.isFinite(runTime)
             ? runTime
             : Number.isFinite(publishedTime)
@@ -253,9 +254,10 @@ async function selectLatestSource() {
     .filter(Boolean)
     .sort((a, b) => b.time - a.time)[0];
   if (latest) state.sourceId = latest.id;
+  return latest?.catalog;
 }
 
-async function loadForecast({ preserveSelection }) {
+async function loadForecast({ preserveSelection, initialCatalog }) {
   if (state.loading) return;
   state.loading = true;
   setRefreshState(true);
@@ -263,8 +265,7 @@ async function loadForecast({ preserveSelection }) {
   const previousLatestRunId = preserveSelection ? state.service?.latest_run : undefined;
 
   try {
-    let raw = await fetchForecastData();
-    let catalog = normalizeForecastData(raw);
+    let catalog = initialCatalog ?? normalizeForecastData(await fetchForecastData());
     if (state.sourceId === "huan") {
       catalog = await addHuanNationalFallback(catalog);
     }
@@ -278,7 +279,7 @@ async function loadForecast({ preserveSelection }) {
       );
       if (fallbackSource) {
         try {
-          raw = await fetchForecastDataForSource(fallbackSource);
+          const raw = await fetchForecastDataForSource(fallbackSource);
           const fallbackCatalog = normalizeForecastData(raw);
           const fallbackService = selectService(fallbackCatalog);
           if (serviceHasRenderableFrames(fallbackService)) {
@@ -339,24 +340,19 @@ async function addHuanNationalFallback(catalog) {
 
   const tianheSource = pageConfig.sources.find((source) => source.id === "tianhe");
   if (!tianheSource) return catalog;
+  const currentRunTime = Date.parse(latestRun.run_time || "");
+  if (!Number.isFinite(currentRunTime)) return catalog;
 
   try {
     const tianheCatalog = normalizeForecastData(
       await fetchForecastDataForSource(tianheSource),
     );
     const tianheService = selectService(tianheCatalog);
-    const tianheRun =
-      tianheService?.runs?.find((run) => run.id === tianheService.latest_run) ||
-      tianheService?.runs?.[0];
-    const currentRunTime = Date.parse(latestRun.run_time || "");
-    const fallbackRunTime = Date.parse(tianheRun?.run_time || "");
-    if (
-      !tianheRun ||
-      (Number.isFinite(currentRunTime) &&
-        (!Number.isFinite(fallbackRunTime) || fallbackRunTime < currentRunTime))
-    ) {
-      return catalog;
-    }
+    // Never attach a different initialization to the selected forecast.
+    const tianheRun = tianheService?.runs?.find(
+      (run) => Date.parse(run.run_time || "") === currentRunTime,
+    );
+    if (!tianheRun) return catalog;
     const nationalFrame = findFrame(tianheRun, frameIds.national);
     if (!nationalFrame) return catalog;
 
@@ -547,7 +543,7 @@ async function fetchJson(url) {
 }
 
 function normalizeForecastData(raw) {
-  normalizeSolidPrecipitationLabels(raw);
+  normalizeCatalogLabels(raw);
   if (raw.services) return limitCatalogRuns(raw);
 
   const legacyRun = {
@@ -590,13 +586,19 @@ function normalizeForecastData(raw) {
   });
 }
 
-function normalizeSolidPrecipitationLabels(value) {
+function normalizeCatalogLabels(value) {
   if (!value || typeof value !== "object") return;
+  // Older aviation manifests gave instantaneous T2/winds a one-hour interval.
+  if (!value.time_kind && value.valid_time && /^aviation_.*_\d{8}_\d{2}$/.test(value.id)
+      && Number.isFinite(Date.parse(value.valid_time))) {
+    value.time_kind = "instant";
+    value.lead_label = value.valid_label = hourRange(value).slice(5);
+  }
   for (const [key, item] of Object.entries(value)) {
     if (["title", "description", "lead_label", "valid_label", "summary", "note"].includes(key) && typeof item === "string") {
       value[key] = item.replaceAll("冰雹预警", "固态降水");
     } else if (item && typeof item === "object") {
-      normalizeSolidPrecipitationLabels(item);
+      normalizeCatalogLabels(item);
     }
   }
 }
