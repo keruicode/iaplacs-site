@@ -123,6 +123,7 @@ const pageConfig = {
   airportRatingsApiUrl: document.body.dataset.airportRatingsApiUrl || "",
 };
 
+const catalogCache = new Map();
 const state = {
   catalog: null,
   service: null,
@@ -213,10 +214,16 @@ async function init() {
   await loadForecast({ preserveSelection: false, initialCatalog });
   if (pageConfig.refreshMs > 0) {
     state.refreshTimer = window.setInterval(
-      () => loadForecast({ preserveSelection: true }),
+      () => {
+        if (!document.hidden) loadForecast({ preserveSelection: true });
+      },
       pageConfig.refreshMs,
     );
   }
+}
+
+function latestForecast(service) {
+  return service?.runs?.find((run) => run.id === service.latest_run) || service?.runs?.[0];
 }
 
 async function selectLatestSource() {
@@ -228,8 +235,7 @@ async function selectLatestSource() {
         const raw = await fetchForecastDataForSource(source);
         const catalog = normalizeForecastData(raw);
         const service = selectService(catalog);
-        const latestRun =
-          service?.runs?.find((run) => run.id === service.latest_run) || service?.runs?.[0];
+        const latestRun = latestForecast(service);
         if (!serviceHasRenderableFrames(service) || !latestRun) return null;
 
         const runTime = Date.parse(latestRun.run_time || "");
@@ -270,6 +276,16 @@ async function loadForecast({ preserveSelection, initialCatalog }) {
       catalog = await addHuanNationalFallback(catalog);
     }
     let service = selectService(catalog);
+
+    // A stale CDN response must not replace a newer forecast already on screen.
+    if (preserveSelection && state.service) {
+      const current = Date.parse(latestForecast(state.service)?.run_time);
+      const next = Date.parse(latestForecast(service)?.run_time);
+      if (!serviceHasRenderableFrames(service) ||
+          (Number.isFinite(current) && !(next >= current))) {
+        throw new Error("No current forecast for the selected region");
+      }
+    }
 
     // Shangrao has no Tianhe product yet. Keep the page useful when a browser
     // remembers Tianhe from another service by using the available Huan data.
@@ -334,8 +350,7 @@ async function addHuanNationalFallback(catalog) {
   if (!frameIds) return catalog;
 
   const service = selectService(catalog);
-  const latestRun =
-    service?.runs?.find((run) => run.id === service.latest_run) || service?.runs?.[0];
+  const latestRun = latestForecast(service);
   if (!latestRun || findFrame(latestRun, frameIds.national)) return catalog;
 
   const tianheSource = pageConfig.sources.find((source) => source.id === "tianhe");
@@ -451,10 +466,11 @@ async function fetchForecastData() {
 
 async function fetchForecastDataForSource(source) {
   try {
-    return await fetchJson(withCacheBuster(source.manifestUrl));
+    return await fetchJson(source.manifestUrl);
   } catch (error) {
+    if (state.catalog && state.sourceId === source.id) throw error;
     console.warn(`primary forecast catalog failed: ${source.manifestUrl}`, error);
-    return fetchJson(withCacheBuster(source.fallbackManifestUrl));
+    return fetchJson(source.fallbackManifestUrl);
   }
 }
 
@@ -537,9 +553,25 @@ function renderDataSourceSwitch() {
 }
 
 async function fetchJson(url) {
-  const response = await fetch(url, { cache: "no-store" });
-  if (!response.ok) throw new Error(`${url} ${response.status}`);
-  return response.json();
+  const previous = catalogCache.get(url);
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(withCacheBuster(url), {
+      cache: "no-store",
+      signal: controller.signal,
+      headers: previous ? { "If-None-Match": previous.etag } : {},
+    });
+    if (response.status === 304 && previous) return previous.data;
+    if (!response.ok) throw new Error(`${url} ${response.status}`);
+    const data = await response.json();
+    const etag = response.headers.get("ETag");
+    if (etag && response.type === "basic") catalogCache.set(url, { etag, data });
+    else catalogCache.delete(url);
+    return data;
+  } finally {
+    window.clearTimeout(timer);
+  }
 }
 
 function normalizeForecastData(raw) {
@@ -588,6 +620,7 @@ function normalizeForecastData(raw) {
 
 function normalizeCatalogLabels(value) {
   if (!value || typeof value !== "object") return;
+  if (value.description && value.description === value.title) value.description = "";
   // Older aviation manifests gave instantaneous T2/winds a one-hour interval.
   if (!value.time_kind && value.valid_time && /^aviation_.*_\d{8}_\d{2}$/.test(value.id)
       && Number.isFinite(Date.parse(value.valid_time))) {
@@ -817,13 +850,8 @@ function twoDigits(value) {
 
 function selectService(catalog) {
   const services = catalog.services || {};
-  if (pageConfig.service === "xinjiang") return services.xinjiang || null;
-  return (
-    services[pageConfig.service] ||
-    services.airport ||
-    services.main ||
-    Object.values(services)[0]
-  );
+  // The legacy 'main' entry contains airport maps, not a regional fallback.
+  return services[pageConfig.service] || (pageConfig.service === "airport" ? services.main : null);
 }
 
 function chooseRunIndex(service, previousRunId) {
@@ -881,14 +909,15 @@ function render() {
   }
 
   document.title = `${state.service.title || product.title} | ${state.catalog.site.name}`;
+  const published = run.publication_time || run.published_at || state.catalog.published_at;
   const updatePrefix = state.hasNewLatestRun ? "已切换至新时次" : "已更新";
   setText(
     els.updateLabel,
-    `${activeDataSource().label} | ${updatePrefix} ${formatTime(run.published_at || state.catalog.published_at)}`,
+    `${activeDataSource().label} | ${updatePrefix} ${formatTime(published)}`,
   );
   setText(els.runSummary, formatRunSummary(state.service.runs || []));
   setText(els.runTime, run.label || formatTime(run.run_time));
-  setText(els.publishedAt, formatTime(run.published_at || state.catalog.published_at));
+  setText(els.publishedAt, formatTime(published));
   setText(
     els.sourceNote,
     pageConfig.service === "ningxia"

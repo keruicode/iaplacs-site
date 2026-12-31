@@ -22,9 +22,10 @@ function createApp() {
     addNationalFallbackToLatestRun: (data, ids, frame) => ({ ...data, fallback: frame.file }),
   });
   for (const name of [
-    "init", "selectLatestSource", "loadForecast", "addHuanNationalFallback",
+    "init", "latestForecast", "selectLatestSource", "loadForecast", "addHuanNationalFallback",
     "selectService", "nationalFrameIds", "serviceHasRenderableFrames", "findFrame",
-    "normalizeCatalogLabels", "hourRange", "twoDigits", "bjtParts",
+    "normalizeCatalogLabels", "hourRange", "twoDigits", "bjtParts", "fetchJson",
+    "withCacheBuster", "fetchForecastDataForSource",
   ]) {
     const start = source.search(new RegExp("^(?:async )?function " + name + "[(]", "m"));
     assert.notEqual(start, -1, name);
@@ -89,4 +90,82 @@ test("legacy wind and temperature are instantaneous; rain stays an interval acro
     assert.equal(app.hourRange(item), "2027-01-01 00:00 BJT");
   }
   assert.equal(app.hourRange(frames[2]), "2026-12-31 23:00-00:00 BJT");
+});
+
+test("same-origin revalidation never mixes sources or caches failed responses", async () => {
+  const app = createApp();
+  app.catalogCache = new Map();
+  app.AbortController = AbortController;
+  const timers = new Set();
+  app.window = {
+    setTimeout(cb) { timers.add(cb); return cb; },
+    clearTimeout(cb) { timers.delete(cb); },
+  };
+  let status = 200;
+  const headers = [];
+  app.fetch = async (url, opts) => {
+    headers.push(opts.headers["If-None-Match"]);
+    return {
+      type: "basic", ok: status === 200, status,
+      headers: { get: () => "v1" },
+      json: () => {
+        assert.equal(status, 200);
+        return catalog(run(now));
+      },
+    };
+  };
+  const first = await app.fetchJson("a.json");
+  status = 304;
+  assert.equal(await app.fetchJson("a.json"), first);
+  await assert.rejects(app.fetchJson("b.json"), /304/);
+  status = 503;
+  app.state.sourceId = "huan";
+  app.state.catalog = first;
+  await assert.rejects(app.fetchForecastDataForSource({
+    id: "huan", manifestUrl: "a.json", fallbackManifestUrl: "legacy.json",
+  }), /503/);
+  assert.deepEqual(headers, [undefined, "v1", undefined, "v1"]);
+  assert.equal(timers.size, 0);
+});
+
+test("missing, cross-region or older responses preserve a healthy forecast", async () => {
+  const app = createApp();
+  const airport = { services: { main: catalog(run(now)).services.ningxia } };
+  assert.equal(app.selectService(airport), null);
+  app.pageConfig.service = "airport";
+  assert.equal(app.selectService(airport), airport.services.main);
+  app.pageConfig.service = "ningxia";
+  app.state.catalog = catalog(run(now));
+  app.state.service = app.selectService(app.state.catalog);
+  app.els = {};
+  const warnings = [];
+  app.setText = (_, message) => warnings.push(message);
+  app.console.error = () => {};
+  for (const stale of [airport, catalog(run(before)), catalog(run("broken"))]) {
+    app.fetchForecastData = () => stale;
+    await app.loadForecast({ preserveSelection: true });
+    assert.equal(app.state.service.latest_run, now);
+    assert.equal(app.state.loading, false);
+  }
+  assert.equal(warnings.length, 3);
+  const description = { title: "能见度", description: "能见度" };
+  app.normalizeCatalogLabels(description);
+  assert.equal(description.description, "");
+});
+
+test("automatic polling pauses only while hidden", async () => {
+  const app = createApp();
+  let tick;
+  app.pageConfig.refreshMs = 120000;
+  app.pageConfig.autoSelectLatestSource = false;
+  app.window = { setInterval(cb) { tick = cb; } };
+  let hits = 0;
+  app.loadForecast = () => { hits++; };
+  await app.init();
+  app.document.hidden = true;
+  tick();
+  assert.equal(hits, 1);
+  app.document.hidden = false;
+  tick();
+  assert.equal(hits, 2);
 });
