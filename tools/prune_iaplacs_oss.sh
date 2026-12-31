@@ -38,9 +38,21 @@ if [[ ! "$RETAIN_RUNS" =~ ^[1-9][0-9]*$ ]]; then
 	echo "ERROR: IAPLACS_OSS_RETAIN_RUNS must be a positive integer" >&2
 	exit 1
 fi
-if [ "$MODE" = "--apply" ] && [ ! -r "$CATALOG_FILE" ]; then
-	echo "ERROR: public forecast catalog is not readable: $CATALOG_FILE" >&2
-	exit 1
+if [[ "$MODE" == --dry-run && ! -r "$CATALOG_FILE" ]]; then
+	CATALOG_FILE=/dev/null
+elif [[ "$MODE" == --apply ]]; then
+	# A successful push is not proof that Pages has switched to this catalog.
+	for prefix in worknx_summary workxj_summary airport_yunnan; do
+		if ! grep -Fq "${prefix}_" "$CATALOG_FILE"; then
+			echo "ERROR: missing $prefix in the forecast catalog; no deletion" >&2
+			exit 1
+		fi
+	done
+	if ! curl -fsS --compressed --max-time 25 "https://iaplacs.xyz/data/current/forecast-runs.json?retention=$(date +%s)" |
+		cmp -s - "$CATALOG_FILE"; then
+		echo "WARNING: live catalog unavailable or different; retention deferred" >&2
+		exit 0
+	fi
 fi
 
 OBJECT_PREFIX="${OBJECT_PREFIX#/}"
@@ -116,10 +128,13 @@ for family in worknx_summary workxj_summary wrf_montage airport_yunnan; do
 	fi
 
 	for run_prefix in "${all_runs[@]:RETAIN_RUNS}"; do
-		if [ -r "$CATALOG_FILE" ] && grep -Fq "${family}_${run_prefix}" "$CATALOG_FILE"; then
+		if grep -Fq "${family}_${run_prefix}" "$CATALOG_FILE"; then
 			echo "  protect: run=$run_prefix reason=referenced-by-public-catalog"
 			protected_runs=$((protected_runs + 1))
 			continue
+		elif [[ $? != 1 && "$MODE" == --apply ]]; then
+			echo "ERROR: cannot verify $run_prefix against the forecast catalog" >&2
+			exit 1
 		fi
 		object_count="$(awk -F '\t' -v family="$family" -v run="$run_prefix" '$1 == family && $2 == run {count++} END {print count + 0}' "$TMP_INVENTORY")"
 		object_bytes="$(awk -F '\t' -v family="$family" -v run="$run_prefix" '$1 == family && $2 == run {sum += $3} END {printf "%.0f", sum + 0}' "$TMP_INVENTORY")"
