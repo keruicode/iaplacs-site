@@ -63,10 +63,36 @@ YUNNAN_AIRPORTS = [
 ]
 
 
+def retained_cutoff(catalog: dict, service: str) -> str:
+    """Skip prefixes that cannot enter the retained window, even after a repair."""
+    if os.environ.get("IAPLACS_CATALOG_FULL_SCAN") == "1" or MAX_RUNS < 1:
+        return ""
+    runs = catalog.get("services", {}).get(service, {}).get("runs", [])
+    prefixes = set()
+    for run in runs:
+        prefix = str(run.get("id", ""))
+        if service == "airport":
+            if not prefix.startswith(
+                "airport_yunnan_"
+            ) or not yunnan_airport_run_is_complete(run):
+                continue
+            prefix = prefix.removeprefix("airport_yunnan_")
+        if not re.fullmatch(r"20\d{6}_\d{2}", prefix):
+            continue
+        try:
+            init = datetime.strptime(prefix, "%Y%m%d_%H").replace(tzinfo=timezone.utc)
+            if datetime.fromisoformat(run["run_time"]) != init:
+                continue
+        except (KeyError, TypeError, ValueError):
+            continue
+        prefixes.add(prefix)
+    return sorted(prefixes)[-MAX_RUNS] if len(prefixes) >= MAX_RUNS else ""
+
+
 def main() -> None:
     existing_catalog = read_existing_catalog() if MERGE_EXISTING_RUNS else {}
     airport_yunnan_runs = merge_existing_runs(
-        build_yunnan_airport_runs(),
+        build_yunnan_airport_runs(retained_cutoff(existing_catalog, "airport")),
         existing_catalog,
         "airport",
         id_prefix="airport_yunnan_",
@@ -79,8 +105,16 @@ def main() -> None:
         if datetime.now(BJT) < datetime(2026, 9, 13, 11, 30, tzinfo=BJT)
         else []
     )
-    ningxia_runs = merge_existing_runs(build_ningxia_runs(), existing_catalog, "ningxia")
-    xinjiang_runs = merge_existing_runs(build_xinjiang_runs(), existing_catalog, "xinjiang")
+    ningxia_runs = merge_existing_runs(
+        build_ningxia_runs(retained_cutoff(existing_catalog, "ningxia")),
+        existing_catalog,
+        "ningxia",
+    )
+    xinjiang_runs = merge_existing_runs(
+        build_xinjiang_runs(retained_cutoff(existing_catalog, "xinjiang")),
+        existing_catalog,
+        "xinjiang",
+    )
     for runs in (airport_runs, wrf_runs, ningxia_runs, xinjiang_runs):
         discard_invalid_accumulation_products(runs)
         attach_latest_cma_24h_observation(runs)
@@ -145,16 +179,14 @@ def main() -> None:
     )
 
 
-def build_yunnan_airport_runs() -> list[dict]:
+def build_yunnan_airport_runs(cutoff: str = "") -> list[dict]:
     runs = []
     if not MAPS_DIR.exists():
         return runs
 
-    for run_dir in sorted(MAPS_DIR.iterdir()):
-        if not run_dir.is_dir():
-            continue
+    for run_dir in sorted(MAPS_DIR.glob("airport_yunnan_*"), reverse=True):
         match = AIRPORT_YUNNAN_DIR_RE.match(run_dir.name)
-        if not match:
+        if not match or match.group(1) < cutoff or not run_dir.is_dir():
             continue
 
         fragment_path = run_dir / "manifest_fragment.json"
@@ -794,13 +826,13 @@ def build_wrf_runs() -> list[dict]:
     return runs[:MAX_RUNS]
 
 
-def build_ningxia_runs() -> list[dict]:
+def build_ningxia_runs(cutoff: str = "") -> list[dict]:
     runs = []
     if not MAPS_DIR.exists():
         return runs
 
-    for run_dir in sorted(MAPS_DIR.glob("worknx_summary_*")):
-        if not run_dir.is_dir():
+    for run_dir in sorted(MAPS_DIR.glob("worknx_summary_*"), reverse=True):
+        if run_dir.name < f"worknx_summary_{cutoff}" or not run_dir.is_dir():
             continue
         fragment_path = run_dir / "manifest_fragment.json"
         if not fragment_path.exists():
@@ -844,13 +876,13 @@ def build_ningxia_runs() -> list[dict]:
     return runs[:MAX_RUNS]
 
 
-def build_xinjiang_runs() -> list[dict]:
+def build_xinjiang_runs(cutoff: str = "") -> list[dict]:
     runs = []
     if not MAPS_DIR.exists():
         return runs
 
-    for run_dir in sorted(MAPS_DIR.glob("workxj_summary_*")):
-        if not run_dir.is_dir():
+    for run_dir in sorted(MAPS_DIR.glob("workxj_summary_*"), reverse=True):
+        if run_dir.name < f"workxj_summary_{cutoff}" or not run_dir.is_dir():
             continue
         fragment_path = run_dir / "manifest_fragment.json"
         if not fragment_path.exists():
