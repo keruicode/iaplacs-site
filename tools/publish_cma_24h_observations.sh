@@ -14,7 +14,7 @@ GITHUB_KEY="${GITHUB_KEY:-$HOME/.iaplacs/ssh-state/id_ed25519_iaplacs_github}"
 GIT_URL="${GIT_URL:-git@github.com:keruicode/iaplacs-site.git}"
 GIT_USER_NAME="${GIT_USER_NAME:-IAP-LACS Publisher}"
 GIT_USER_EMAIL="${GIT_USER_EMAIL:-publisher@iaplacs.xyz}"
-CMA_OBSERVATION_LIMIT="${CMA_OBSERVATION_LIMIT:-10}"
+CMA_OBSERVATION_LIMIT="${CMA_OBSERVATION_LIMIT:-3}"
 
 [[ "$CMA_OBSERVATION_LIMIT" =~ ^[1-9][0-9]*$ ]] || {
   echo "ERROR: CMA_OBSERVATION_LIMIT must be a positive integer" >&2
@@ -30,6 +30,7 @@ ssh "$GITHUB_HOST" "$remote_env_cmd" <<'REMOTE'
 set -Eeuo pipefail
 
 unset LD_LIBRARY_PATH LIBRARY_PATH LD_PRELOAD
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 GOMAXPROCS=1
 
 : "${GITHUB_KEY:?missing GITHUB_KEY}"
 : "${GIT_URL:?missing GIT_URL}"
@@ -68,8 +69,12 @@ cd "$SITE_REPO"
 python3 tools/publication_checkout.py prepare
 
 OBSERVATION_DIR="data/current/maps/cma_24h_observation"
+stage="$(mktemp -d "$HOME/.cma-observations.XXXXXXXX")"
+trap 'rm -f "$GIT_SSH_WRAPPER"; rm -rf -- "$stage"' EXIT
+mkdir -p "$OBSERVATION_DIR"
+rsync -a --include='cma_24h_obs_*_BJT.*' --exclude='*' "$OBSERVATION_DIR/" "$stage/"
 python3 tools/fetch_cma_24h_precipitation.py \
-  --output-dir "$OBSERVATION_DIR" \
+  --output-dir "$stage" \
   --limit "$CMA_OBSERVATION_LIMIT"
 
 IAPLACS_OSS_ENV_FILE="${IAPLACS_OSS_ENV_FILE:-$HOME/.iaplacs-oss.env}"
@@ -83,25 +88,30 @@ if [[ "${IAPLACS_OSS_ENABLED:-0}" == "1" ]]; then
   : "${IAPLACS_OSS_ENDPOINT:?missing IAPLACS_OSS_ENDPOINT}"
   : "${IAPLACS_OSS_PUBLIC_BASE_URL:?missing IAPLACS_OSS_PUBLIC_BASE_URL}"
   ossutil_bin="${IAPLACS_OSSUTIL_BIN:-$HOME/bin/ossutil}"
-  prefix="${IAPLACS_OSS_PREFIX#/}"
+  prefix="${IAPLACS_OSS_PREFIX:-}"
+  prefix="${prefix#/}"
   prefix="${prefix%/}"
-  for image in "$OBSERVATION_DIR"/*.[Jj][Pp][Gg] "$OBSERVATION_DIR"/*.[Jj][Pp][Ee][Gg]; do
-    [[ -f "$image" ]] || continue
-    relative="${image#$SITE_REPO/}"
+  for image in "$stage"/cma_24h_obs_*_BJT.jpg; do
+    [[ -s "$image" ]] || exit 65
+    relative="$OBSERVATION_DIR/${image##*/}"
     key="$relative"
     [[ -z "$prefix" ]] || key="$prefix/$relative"
     "$ossutil_bin" cp "$image" "oss://${IAPLACS_OSS_BUCKET}/$key" -f \
       -e "$IAPLACS_OSS_ENDPOINT" \
       --meta 'Cache-Control:no-cache#Content-Type:image/jpeg' \
       --acl "${IAPLACS_OSS_OBJECT_ACL:-public-read}"
+    curl -fsS --max-time 20 "${IAPLACS_OSS_PUBLIC_BASE_URL%/}/$key" | cmp - "$image"
   done
   if [[ -n "$prefix" ]]; then
     export IAPLACS_ASSET_BASE_URL="${IAPLACS_OSS_PUBLIC_BASE_URL%/}/$prefix"
   else
     export IAPLACS_ASSET_BASE_URL="${IAPLACS_OSS_PUBLIC_BASE_URL%/}"
   fi
+else
+  echo 'ERROR: OSS is disabled; keeping published observations' >&2
+  exit 1
 fi
-
+rsync -ac --delete --include='manifest.json' --include='cma_24h_obs_*_BJT.*' --exclude='*' "$stage/" "$OBSERVATION_DIR/"
 python3 tools/build_forecast_catalog.py
 git add data/current/forecast-runs.json
 if ! git diff --cached --quiet; then
