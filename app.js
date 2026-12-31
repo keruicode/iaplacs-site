@@ -5,8 +5,7 @@ const MAX_DISPLAY_RUNS = Math.max(
 );
 const MAX_VIEWER_SCALE = 6;
 const VIEWER_ZOOM_STEP = 1.25;
-const IMAGE_PREFETCH_CONCURRENCY = 1;
-const IMAGE_PREFETCH_IDLE_TIMEOUT_MS = 3000;
+const NEXT_HOUR_PREFETCH_DELAY_MS = 1200;
 // Prepared, not activated. Isolated preview pages may opt in explicitly.
 const SUPERCOOLED_PATHS_ENABLED = document.body.dataset.supercooledPaths === "enabled";
 const ACCESS_PASSWORD = "123";
@@ -148,7 +147,6 @@ const state = {
   },
   prefetchSignature: "",
   prefetchTimer: null,
-  prefetchIdleId: null,
   sourceId: initialSourceId(),
 };
 
@@ -1508,82 +1506,26 @@ function highQualityFrameFile(frame) {
   );
 }
 
-function collectServicePreloadSources(service) {
-  const sources = new Set();
-  const appendFrameSources = (run, frame) => {
-    const viewerSource = viewerFrameSource(run, frame);
-    const previewSource = forecastFrameSource(run, frame);
-    if (viewerSource) sources.add(viewerSource);
-    if (previewSource) sources.add(previewSource);
-  };
+function scheduleNextHourPrefetch(requestId) {
+  window.clearTimeout(state.prefetchTimer);
+  if (!isHourlyView()) return;
+  const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  if (connection?.saveData || /^(slow-2g|2g|3g)$/.test(connection?.effectiveType)) return;
 
-  const activeRun = currentRun();
-  const activeFrame = currentDisplayFrame();
-  if (activeRun && activeFrame) appendFrameSources(activeRun, activeFrame);
-
-  for (const run of service?.runs || []) {
-    for (const product of run.products || []) {
-      for (const frame of product.frames || []) appendFrameSources(run, frame);
-    }
-  }
-  return [...sources];
-}
-
-function scheduleServiceImageWarmup(service) {
-  if (state.prefetchTimer) window.clearTimeout(state.prefetchTimer);
-  if (state.prefetchIdleId && "cancelIdleCallback" in window) {
-    window.cancelIdleCallback(state.prefetchIdleId);
-  }
+  // Only the next time step of the selected map, never other runs or download-only files.
+  const next = hourlyFrames()[state.hourlyPanelIndex + 1];
+  if (!next) return;
+  const source = forecastFrameSource(currentRun(), next);
+  if (!source || source === state.imageSource || source === state.prefetchSignature) return;
   state.prefetchTimer = window.setTimeout(() => {
     state.prefetchTimer = null;
-    const warmup = () => {
-      state.prefetchIdleId = null;
-      warmServiceImages(service);
-    };
-    if ("requestIdleCallback" in window) {
-      state.prefetchIdleId = window.requestIdleCallback(warmup, {
-        timeout: IMAGE_PREFETCH_IDLE_TIMEOUT_MS,
-      });
-      return;
-    }
-    warmup();
-  }, 700);
-}
-
-function warmServiceImages(service) {
-  if (!shouldWarmImages()) return;
-  const sources = collectServicePreloadSources(service);
-  const signature = sources.join("\n");
-  if (state.prefetchSignature === signature) return;
-  state.prefetchSignature = signature;
-
-  const orderedSources = sources.filter(Boolean);
-  let cursor = 0;
-  const worker = async () => {
-    while (cursor < orderedSources.length) {
-      const source = orderedSources[cursor];
-      cursor += 1;
-      await preloadImageSource(source);
-    }
-  };
-
-  const workerCount = Math.min(IMAGE_PREFETCH_CONCURRENCY, orderedSources.length);
-  void Promise.all(Array.from({ length: workerCount }, () => worker()));
-}
-
-function shouldWarmImages() {
-  const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-  if (!connection) return true;
-  return !connection.saveData && !/^(slow-2g|2g)$/.test(connection.effectiveType || "");
-}
-
-function preloadImageSource(source) {
-  return new Promise((resolve) => {
+    if (document.hidden || state.imageRequestId !== requestId) return;
     const image = new Image();
     image.decoding = "async";
-    image.onload = image.onerror = () => resolve();
+    image.fetchPriority = "low";
     image.src = source;
-  });
+    state.prefetchSignature = source;
+  }, NEXT_HOUR_PREFETCH_DELAY_MS);
 }
 
 function stepLead(delta) {
@@ -1651,7 +1593,7 @@ async function resolveForecastImage({ source, requestId, attempt }) {
     if (requestId !== state.imageRequestId) return;
     state.imageStatus = "ready";
     setImageState("ready");
-    scheduleServiceImageWarmup(state.service);
+    scheduleNextHourPrefetch(requestId);
   };
   els.forecastImage.onerror = () => {
     if (requestId !== state.imageRequestId) return;
